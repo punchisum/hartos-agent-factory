@@ -1,0 +1,9 @@
+.env
+.env.local
+.env.production
+.env.*.local
+local.config.*
+node_modules/
+dist/
+.DS_Store
+*.log

@@ -1,0 +1,17 @@
+{
+  "name": "hartos-agent-factory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "validate": "node --experimental-strip-types scripts/validate-factory.ts",
+    "setup-credentials": "node --experimental-strip-types scripts/setup-credentials.ts",
+    "create-agent": "node --experimental-strip-types scripts/create-agent-project.ts",
+    "sync-skills": "node --experimental-strip-types scripts/sync-skills-to-project.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.12",
+    "typescript": "^5.4.5"
+  }
+}
