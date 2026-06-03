@@ -1,0 +1,41 @@
+{
+  "name": "test-agent",
+  "owner": "Test Owner",
+  "interfaces": ["telegram"],
+  "commands": [
+    {
+      "name": "analyse",
+      "description": "Analyse an uploaded document",
+      "approvalRequired": false,
+      "riskyMutation": false,
+      "finalState": "Row in reports table with status=done, preview delivered to chat, debug_event with outcome=ok"
+    },
+    {
+      "name": "apply",
+      "description": "Apply approved analysis to ClickUp",
+      "approvalRequired": true,
+      "riskyMutation": true,
+      "finalState": "ClickUp task updated, action_tokens.consumed_at set, audit row written, debug_event outcome=ok"
+    }
+  ],
+  "externalTools": ["clickup"],
+  "riskyMutations": [
+    {
+      "action": "Update ClickUp task status to approved",
+      "target": "clickup"
+    }
+  ],
+  "fileHandling": true,
+  "ocrEnabled": true,
+  "scheduledJobs": [
+    {
+      "name": "daily-briefing",
+      "cron": "0 9 * * 1-5",
+      "description": "Send daily briefing to all active chats",
+      "finalState": "briefing_runs row with outcome=ok, all messages delivered, delivery_log rows written"
+    }
+  ],
+  "debugChannel": true,
+  "deploymentTarget": "cloudflare_workers",
+  "createdAt": "2026-06-03T00:00:00.000Z"
+}

@@ -1,62 +1,477 @@
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline/promises";
+import { fileURLToPath } from "node:url";
+import {
+  generateAgentYaml,
+  validateAgentConfig,
+  type AgentConfig,
+  type AgentCommand,
+  type AgentRiskyMutation,
+  type AgentScheduledJob,
+} from "./generate-agent-yaml.js";
 
 const root = process.cwd();
+
 const defaultSkills = [
   "agent-factory",
   "system-architect",
-  "supabase-rpc-builder",
-  "trigger-job-builder",
-  "telegram-command-builder",
   "verification-loop",
   "security-review",
   "handover-writer",
-  "credential-manager"
+  "credential-manager",
 ];
 
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const target = args[0];
-  const skillArg = args.find((arg) => arg.startsWith("--skills="));
-  const skills = skillArg ? skillArg.replace("--skills=", "").split(",").map((s) => s.trim()).filter(Boolean) : defaultSkills;
-  if (!target) {
-    throw new Error("Usage: npm run create-agent -- <target-project-path> --skills skill-a,skill-b");
-  }
-  return { target: path.resolve(root, target), skills };
+interface ParsedArgs {
+  target: string;
+  skills: string[];
+  configPath: string | null;
+  force: boolean;
 }
 
-async function main() {
-  const { target, skills } = parseArgs();
+function splitList(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function parseArgs(): ParsedArgs {
+  const args = process.argv.slice(2);
+  const targetArg = args.find((arg) => !arg.startsWith("--"));
+
+  if (!targetArg) {
+    throw new Error(
+      "Usage: npm run create-agent -- <target-path> [--skills=a,b] [--config=path.json]"
+    );
+  }
+
+  const skillsArg = args.find((arg) => arg.startsWith("--skills="));
+  const configArg = args.find((arg) => arg.startsWith("--config="));
+  const force = args.includes("--force");
+
+  return {
+    target: path.resolve(root, targetArg),
+    skills: skillsArg ? splitList(skillsArg.replace("--skills=", "")) : defaultSkills,
+    configPath: configArg ? path.resolve(root, configArg.replace("--config=", "")) : null,
+    force,
+  };
+}
+
+async function ask(
+  rl: Awaited<ReturnType<typeof createInterface>>,
+  question: string,
+  defaultValue = ""
+): Promise<string> {
+  const suffix = defaultValue ? ` [${defaultValue}]: ` : ": ";
+  const answer = (await rl.question(question + suffix)).trim();
+  return answer || defaultValue;
+}
+
+async function askYN(
+  rl: Awaited<ReturnType<typeof createInterface>>,
+  question: string,
+  defaultNo = true
+): Promise<boolean> {
+  const hint = defaultNo ? "[y/N]" : "[Y/n]";
+  const answer = (await rl.question(`${question} ${hint}: `)).trim().toLowerCase();
+  return defaultNo ? answer === "y" || answer === "yes" : answer !== "n" && answer !== "no";
+}
+
+async function runQuestionnaire(): Promise<AgentConfig> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+
+  try {
+    console.log("\nHartOS Agent Factory v2 - Agent Questionnaire");
+    console.log("Press Enter to accept defaults. Leave list item names blank to finish.\n");
+
+    const name = await ask(rl, "Agent name (kebab-case)", "my-agent");
+    const owner = await ask(rl, "Owner");
+    const interfaces = splitList(
+      await ask(rl, "Interfaces (comma-separated: telegram,web,mobile,dashboard)", "telegram")
+    );
+
+    const commands: AgentCommand[] = [];
+    console.log("\nCommands");
+    while (true) {
+      const commandName = await ask(rl, "Command name (blank to finish)");
+      if (!commandName) break;
+
+      commands.push({
+        name: commandName,
+        description: await ask(rl, "  Description"),
+        approvalRequired: await askYN(rl, "  Requires explicit approval before action?"),
+        riskyMutation: await askYN(rl, "  Performs a risky external mutation?"),
+        finalState: await ask(
+          rl,
+          "  Final state proof (DB rows/tokens/mutations that must exist when done)"
+        ),
+      });
+    }
+
+    if (commands.length === 0) {
+      commands.push({
+        name: "start",
+        description: "Default command",
+        approvalRequired: false,
+        riskyMutation: false,
+        finalState: "Session row created and debug_event outcome=ok",
+      });
+    }
+
+    const externalTools = splitList(
+      await ask(rl, "\nExternal tools beyond OpenAI (comma-separated, e.g. clickup,notion)")
+    );
+
+    const riskyMutations: AgentRiskyMutation[] = [];
+    if (await askYN(rl, "\nDocument risky mutations?")) {
+      while (true) {
+        const action = await ask(rl, "  Mutation description (blank to finish)");
+        if (!action) break;
+        riskyMutations.push({
+          action,
+          target: await ask(rl, "  Target system", "clickup"),
+        });
+      }
+    }
+
+    const fileHandling = await askYN(rl, "\nFile handling enabled?");
+    const ocrEnabled = fileHandling
+      ? await askYN(rl, "  OCR enabled for scanned PDFs/images?")
+      : false;
+
+    const scheduledJobs: AgentScheduledJob[] = [];
+    if (await askYN(rl, "\nScheduled jobs?")) {
+      while (true) {
+        const jobName = await ask(rl, "  Job name (blank to finish)");
+        if (!jobName) break;
+        scheduledJobs.push({
+          name: jobName,
+          cron: await ask(rl, "  Cron expression", "0 9 * * 1-5"),
+          description: await ask(rl, "  Description"),
+          finalState: await ask(rl, "  Final state proof"),
+        });
+      }
+    }
+
+    return {
+      name,
+      owner,
+      interfaces,
+      commands,
+      externalTools,
+      riskyMutations,
+      fileHandling,
+      ocrEnabled,
+      scheduledJobs,
+      debugChannel: await askYN(rl, "\nTelegram debug channel?"),
+      deploymentTarget: await ask(rl, "Deployment target", "cloudflare_workers"),
+      createdAt: new Date().toISOString(),
+    };
+  } finally {
+    rl.close();
+  }
+}
+
+async function loadConfig(configPath: string): Promise<AgentConfig> {
+  if (!existsSync(configPath)) {
+    throw new Error(`Config file not found: ${configPath}`);
+  }
+
+  const config = JSON.parse(await readFile(configPath, "utf8")) as AgentConfig;
+  const errors = validateAgentConfig(config);
+  if (errors.length > 0) {
+    throw new Error(`Invalid agent config:\n- ${errors.join("\n- ")}`);
+  }
+
+  return config;
+}
+
+function requireTemplate(name: string): string {
+  const file = path.join(root, "templates", name);
+  if (!existsSync(file)) {
+    throw new Error(`Missing template: templates/${name}`);
+  }
+  return file;
+}
+
+function requireSkill(name: string): string {
+  const skillDir = path.join(root, "skills", name);
+  if (!existsSync(skillDir)) {
+    throw new Error(`Unknown skill: ${name}`);
+  }
+  return skillDir;
+}
+
+async function copyRenderedTree(
+  sourceDir: string,
+  targetDir: string,
+  replacements: Record<string, string>
+): Promise<void> {
+  const entries = await readdir(sourceDir, { withFileTypes: true });
+  await mkdir(targetDir, { recursive: true });
+
+  for (const entry of entries) {
+    const source = path.join(sourceDir, entry.name);
+    const target = path.join(targetDir, entry.name);
+
+    if (entry.isDirectory()) {
+      await copyRenderedTree(source, target, replacements);
+      continue;
+    }
+
+    let body = await readFile(source, "utf8");
+    for (const [placeholder, value] of Object.entries(replacements)) {
+      body = body.replaceAll(placeholder, value);
+    }
+    await writeFile(target, body, "utf8");
+  }
+}
+
+async function renderRuntimeTemplates(target: string, config: AgentConfig): Promise<void> {
+  const runtimeRoot = path.join(root, "templates", "runtime");
+  if (!existsSync(runtimeRoot)) {
+    throw new Error("Missing Phase 3 runtime templates: templates/runtime");
+  }
+
+  const replacements = {
+    __AGENT_NAME__: config.name,
+    __COMMANDS_JSON__: JSON.stringify(config.commands, null, 2),
+  };
+
+  await copyRenderedTree(path.join(runtimeRoot, "src"), path.join(target, "src"), replacements);
+  await copyRenderedTree(path.join(runtimeRoot, "scripts"), path.join(target, "scripts"), replacements);
+  await copyRenderedTree(path.join(runtimeRoot, "tests"), path.join(target, "tests"), replacements);
+  await copyRenderedTree(path.join(runtimeRoot, "docs"), path.join(target, "docs"), replacements);
+  // Phase 9: CI/CD workflow template
+  const githubSrc = path.join(runtimeRoot, ".github");
+  if (existsSync(githubSrc)) {
+    await copyRenderedTree(githubSrc, path.join(target, ".github"), replacements);
+  }
+  await copyRenderedTree(
+    path.join(runtimeRoot, "supabase", "migrations"),
+    path.join(target, "supabase", "migrations"),
+    replacements
+  );
+
+  let packageJson = await readFile(path.join(runtimeRoot, "generated-package.json.template"), "utf8");
+  let tsconfig = await readFile(path.join(runtimeRoot, "generated-tsconfig.json.template"), "utf8");
+  for (const [placeholder, value] of Object.entries(replacements)) {
+    packageJson = packageJson.replaceAll(placeholder, value);
+    tsconfig = tsconfig.replaceAll(placeholder, value);
+  }
+  await writeFile(path.join(target, "package.json"), packageJson, "utf8");
+  await writeFile(path.join(target, "tsconfig.json"), tsconfig, "utf8");
+
+  let wrangler = await readFile(path.join(runtimeRoot, "wrangler.toml.example"), "utf8");
+  for (const [placeholder, value] of Object.entries(replacements)) {
+    wrangler = wrangler.replaceAll(placeholder, value);
+  }
+  await writeFile(path.join(target, "wrangler.toml.example"), wrangler, "utf8");
+}
+
+/** Check if a directory is non-empty */
+async function isNonEmpty(dir: string): Promise<boolean> {
+  if (!existsSync(dir)) return false;
+  try {
+    const entries = await readdir(dir);
+    // Ignore hidden files like .git for the check
+    return entries.filter((e) => !e.startsWith(".")).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export async function scaffold(
+  target: string,
+  skills: string[],
+  config: AgentConfig,
+  force = false
+): Promise<void> {
+  const configErrors = validateAgentConfig(config);
+  if (configErrors.length > 0) {
+    throw new Error(`Invalid agent config:\n- ${configErrors.join("\n- ")}`);
+  }
+
+  // Phase 10: Overwrite guard — refuse non-empty targets without --force
+  if (!force && await isNonEmpty(target)) {
+    throw new Error(
+      `Target directory "${target}" is not empty.\n` +
+        `Use --force to overwrite an existing directory.\n` +
+        `WARNING: --force will overwrite existing files in the target.`
+    );
+  }
 
   await mkdir(target, { recursive: true });
   await mkdir(path.join(target, ".agents", "skills"), { recursive: true });
-  await mkdir(path.join(target, "docs"), { recursive: true });
-  await mkdir(path.join(target, "src"), { recursive: true });
+  await mkdir(path.join(target, "docs", "contracts"), { recursive: true });
+  await mkdir(path.join(target, "docs", "state-machines"), { recursive: true });
+  await mkdir(path.join(target, "src", "lib"), { recursive: true });
+  await mkdir(path.join(target, "scripts"), { recursive: true });
+  await mkdir(path.join(target, "tests"), { recursive: true });
   await mkdir(path.join(target, "supabase", "migrations"), { recursive: true });
-  await mkdir(path.join(target, "templates"), { recursive: true });
-
-  await cp(path.join(root, "templates", "target-repo-AGENTS.md"), path.join(target, "AGENTS.md"), { force: true });
-  await cp(path.join(root, "templates", "env.example.template"), path.join(target, ".env.example"), { force: true });
-  await cp(path.join(root, "templates"), path.join(target, "templates"), { recursive: true, force: true });
+  await mkdir(path.join(target, "supabase", "templates"), { recursive: true });
 
   for (const skill of skills) {
-    const source = path.join(root, "skills", skill);
-    if (!existsSync(source)) throw new Error(`Unknown skill: ${skill}`);
-    await cp(source, path.join(target, ".agents", "skills", skill), { recursive: true, force: true });
+    await cp(requireSkill(skill), path.join(target, ".agents", "skills", skill), {
+      recursive: true,
+      force: true,
+    });
   }
 
-  await writeFile(path.join(target, ".gitignore"), ".env\n.env.local\n.env.production\n.env.*.local\nnode_modules/\ndist/\n*.log\n");
-  await writeFile(path.join(target, "README.md"), "# HartOS Agent Project\n\nScaffolded from HartOS Agent Factory.\n\nStart with `templates/agent-intake.md`, then write architecture, data model, jobs, interface, security review, verification, and handover.\n");
-  await writeFile(path.join(target, "docs", "HANDOVER.md"), "# Handover\n\nNo handover yet.\n");
-  await writeFile(path.join(target, "src", ".gitkeep"), "");
-  await writeFile(path.join(target, "supabase", "migrations", ".gitkeep"), "");
+  await cp(requireTemplate("target-repo-AGENTS.md"), path.join(target, "AGENTS.md"), {
+    force: true,
+  });
+  await cp(requireTemplate("env.example.template"), path.join(target, ".env.example"), {
+    force: true,
+  });
 
-  console.log(`Created agent project at ${target}`);
-  console.log(`Copied ${skills.length} skills.`);
+  const contractDocs = ["runtime-ownership.md", "deployment-smoke.md", "agent.yaml.template"];
+  for (const doc of contractDocs) {
+    await cp(requireTemplate(doc), path.join(target, "docs", "contracts", doc), { force: true });
+  }
+
+  const tsContracts = ["identifier-contract.ts", "idempotency-key.ts", "observability-debug.ts"];
+  if (config.fileHandling || config.ocrEnabled) {
+    tsContracts.push("file-extraction-ocr.ts");
+  }
+  for (const contract of tsContracts) {
+    await cp(requireTemplate(contract), path.join(target, "src", "lib", contract), {
+      force: true,
+    });
+  }
+
+  await cp(requireTemplate("supabase-schema-contract.sql"), path.join(target, "supabase", "templates", "supabase-schema-contract.sql"), {
+    force: true,
+  });
+  await cp(requireTemplate("approval-token.sql"), path.join(target, "supabase", "templates", "approval-token.sql"), {
+    force: true,
+  });
+
+  const migrationPrefix = new Date(config.createdAt).toISOString().replace(/[-T:.Z]/g, "").slice(0, 14);
+  await cp(
+    requireTemplate("supabase-schema-contract.sql"),
+    path.join(target, "supabase", "migrations", `${migrationPrefix}00_schema_contract.sql`),
+    { force: true }
+  );
+  await cp(
+    requireTemplate("approval-token.sql"),
+    path.join(target, "supabase", "migrations", `${migrationPrefix}01_approval_tokens.sql`),
+    { force: true }
+  );
+
+  await cp(
+    path.join(root, "templates", "state-machines"),
+    path.join(target, "docs", "state-machines"),
+    { recursive: true, force: true }
+  );
+
+  await writeFile(path.join(target, "agent.yaml"), generateAgentYaml(config), "utf8");
+  await renderRuntimeTemplates(target, config);
+
+  // Phase 5: staging and production env examples
+  const runtimeRoot = path.join(root, "templates", "runtime");
+  for (const envExample of [".env.staging.example", ".env.production.example"]) {
+    const src = path.join(runtimeRoot, envExample);
+    if (existsSync(src)) {
+      let body = await readFile(src, "utf8");
+      body = body.replaceAll("__AGENT_NAME__", config.name);
+      await writeFile(path.join(target, envExample), body, "utf8");
+    }
+  }
+
+  await writeFile(
+    path.join(target, ".gitignore"),
+    [
+      ".env",
+      ".env.local",
+      ".env.*.local",
+      ".env.staging.local",
+      ".env.production.local",
+      "node_modules/",
+      "dist/",
+      "*.log",
+      "wrangler.toml",
+      ".migration-ledger.json",
+    ].join("\n") + "\n",
+    "utf8"
+  );
+  await writeFile(
+    path.join(target, "README.md"),
+    [
+      `# ${config.name}`,
+      "",
+      "Scaffolded from HartOS Agent Factory v2.",
+      "",
+      "## Start here",
+      "",
+      "1. Review `agent.yaml` and replace any remaining placeholders before deploying.",
+      "2. Select matching state machines from `docs/state-machines/`.",
+      "3. Use `docs/contracts/` and `src/lib/` as implementation contracts.",
+      "4. Build Supabase migrations from `supabase/templates/`.",
+      "5. Prove final state with `docs/contracts/deployment-smoke.md`.",
+      "",
+      "## Provider setup",
+      "",
+      "Phase 4 provider wiring is scaffolded but never creates resources automatically.",
+      "",
+      "1. Review `.env.example` and configure secrets outside the repo.",
+      "2. Run `npm run check:env` and `npm run provider:status`.",
+      "3. Follow `docs/PROVIDER_SETUP.md` and provider-specific runbooks.",
+      "4. Run `npm run smoke:local` before live smoke checks.",
+      "",
+    ].join("\n"),
+    "utf8"
+  );
+  await writeFile(path.join(target, "src", ".gitkeep"), "", "utf8");
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
+async function main(): Promise<void> {
+  const { target, skills, configPath, force } = parseArgs();
+  const config = configPath ? await loadConfig(configPath) : await runQuestionnaire();
+
+  const configErrors = validateAgentConfig(config);
+  if (configErrors.length > 0) {
+    throw new Error(`Invalid agent config:\n- ${configErrors.join("\n- ")}`);
+  }
+
+  await scaffold(target, skills, config, force);
+
+  const copiedContracts = [
+    "docs/contracts/runtime-ownership.md",
+    "docs/contracts/deployment-smoke.md",
+    "docs/state-machines/*.md",
+    "src/lib/identifier-contract.ts",
+    "src/lib/idempotency-key.ts",
+    "src/lib/observability-debug.ts",
+    "supabase/migrations/*_schema_contract.sql",
+    "supabase/migrations/*_approval_tokens.sql",
+    "src/runtime/cloudflare-worker.ts",
+    "src/telegram/router.ts",
+    "src/trigger/jobs.ts",
+    "tests/*.test.ts",
+    "wrangler.toml.example",
+  ];
+  if (config.fileHandling || config.ocrEnabled) {
+    copiedContracts.push("src/lib/file-extraction-ocr.ts");
+  }
+
+  console.log(`Created agent project: ${target}`);
+  console.log(`Skills copied: ${skills.join(", ")}`);
+  console.log(`Contracts copied: ${copiedContracts.join(", ")}`);
+  console.log("Generated: agent.yaml");
+  console.log("");
+  console.log("Next commands:");
+  console.log(`  cd ${target}`);
+  console.log("  review agent.yaml");
+  console.log("  review docs/contracts/deployment-smoke.md");
+}
+
+const entrypoint = fileURLToPath(import.meta.url);
+if (process.argv[1] && path.resolve(process.argv[1]) === entrypoint) {
+  main().catch((error: unknown) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

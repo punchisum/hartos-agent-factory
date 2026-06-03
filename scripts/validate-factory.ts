@@ -18,6 +18,7 @@ const requiredSkills = [
 ];
 
 const requiredTemplates = [
+  // v1 templates
   "agent-intake.md",
   "agent-architecture.md",
   "handover-template.md",
@@ -25,8 +26,588 @@ const requiredTemplates = [
   "trigger-job-template.ts",
   "telegram-command-template.ts",
   "env.example.template",
-  "target-repo-AGENTS.md"
+  "target-repo-AGENTS.md",
+  // Phase 1 v2 templates
+  "agent.yaml.template",
+  "runtime-ownership.md",
+  "identifier-contract.ts",
+  "supabase-schema-contract.sql",
+  "idempotency-key.ts",
+  "approval-token.sql",
+  "observability-debug.ts",
+  "file-extraction-ocr.ts",
+  "deployment-smoke.md",
 ];
+
+const requiredStateMachines = [
+  "report-approval.md",
+  "digest-proposal.md",
+  "bulk-upload.md",
+  "callback-token.md",
+  "file-extraction-ocr.md",
+  "external-sync.md",
+  "scheduled-briefing.md",
+];
+
+const requiredRuntimeTemplates = [
+  // Phase 3: runtime skeleton
+  "src/index.ts",
+  "src/runtime/cloudflare-worker.ts",
+  "src/runtime/http-server.ts",
+  "src/runtime/env.ts",
+  "src/runtime/provider-status.ts",
+  "src/telegram/parser.ts",
+  "src/telegram/router.ts",
+  "src/telegram/webhook.ts",
+  "src/telegram/sender.ts",
+  "src/telegram/register-webhook.ts",
+  "src/trigger/jobs.ts",
+  "src/trigger/tasks/example-command.ts",
+  "src/trigger/enqueue.ts",
+  "src/supabase/client.ts",
+  "src/supabase/live-client.ts",
+  "src/supabase/migrations.ts",
+  "src/lib/debug.ts",
+  "src/lib/action-tokens.ts",
+  "src/lib/idempotency.ts",
+  "src/lib/identifiers.ts",
+  "src/shared/types.ts",
+  "scripts/check-env.ts",
+  "scripts/smoke-local.ts",
+  "scripts/smoke-live.ts",
+  "scripts/smoke-supabase.ts",
+  "scripts/verify-generated.ts",
+  "scripts/register-telegram-webhook.ts",
+  "scripts/verify-telegram.ts",
+  "scripts/verify-cloudflare-deploy.ts",
+  "scripts/verify-trigger.ts",
+  "scripts/apply-supabase-migrations.md",
+  "scripts/provider-status.ts",
+  "tests/runtime.test.ts",
+  "tests/telegram-router.test.ts",
+  "tests/action-tokens.test.ts",
+  "tests/debug-events.test.ts",
+  "tests/provider-status.test.ts",
+  "tests/env.test.ts",
+  "tests/telegram-sender.test.ts",
+  "tests/supabase-live-client.test.ts",
+  "tests/live-smoke-script.test.ts",
+  "supabase/migrations/000001_core.sql",
+  "supabase/migrations/000002_debug_events.sql",
+  "supabase/migrations/000003_action_tokens.sql",
+  "docs/RUNTIME.md",
+  "docs/DEPLOYMENT.md",
+  "docs/HANDOVER.md",
+  "docs/PROVIDER_SETUP.md",
+  "docs/SUPABASE_RUNBOOK.md",
+  "docs/TELEGRAM_RUNBOOK.md",
+  "docs/TRIGGER_RUNBOOK.md",
+  "docs/CLOUDFLARE_RUNBOOK.md",
+  "docs/LIVE_SMOKE.md",
+  "generated-package.json.template",
+  "generated-tsconfig.json.template",
+  "wrangler.toml.example",
+  // Phase 5: staging/production deployment
+  "src/supabase/migration-runner.ts",
+  "src/runtime/deployment-report.ts",
+  "scripts/plan-supabase-migrations.ts",
+  "scripts/apply-supabase-migrations.ts",
+  "scripts/deploy-cloudflare.ts",
+  "scripts/run-staging-smoke.ts",
+  "scripts/run-production-smoke.ts",
+  "scripts/promote.ts",
+  "scripts/release-report.ts",
+  "scripts/rollback-plan.ts",
+  "scripts/check-deployment-readiness.ts",
+  "tests/migration-runner.test.ts",
+  "tests/deployment-readiness.test.ts",
+  "tests/release-report.test.ts",
+  "tests/promotion-workflow.test.ts",
+  "tests/rollback-plan.test.ts",
+  "docs/STAGING_DEPLOYMENT.md",
+  "docs/PRODUCTION_PROMOTION.md",
+  "docs/ROLLBACK.md",
+  "docs/RELEASE_CHECKLIST.md",
+  ".env.staging.example",
+  ".env.production.example",
+  // Phase 6: provisioning engine
+  "src/provisioning/types.ts",
+  "src/provisioning/gates.ts",
+  "src/provisioning/plan.ts",
+  "src/provisioning/engine.ts",
+  "src/provisioning/ledger.ts",
+  "src/provisioning/report.ts",
+  "src/provisioning/rollback.ts",
+  "src/provisioning/status-matrix.ts",
+  "src/provisioning/adapters/mock.ts",
+  "src/provisioning/adapters/github.ts",
+  "src/provisioning/adapters/supabase.ts",
+  "src/provisioning/adapters/cloudflare.ts",
+  "src/provisioning/adapters/trigger.ts",
+  "src/provisioning/adapters/telegram.ts",
+  "src/provisioning/adapters/openai.ts",
+  "scripts/provision-plan.ts",
+  "scripts/provision-auto.ts",
+  "scripts/provision-verify.ts",
+  "scripts/provision-rollback-plan.ts",
+  "tests/provisioning-plan.test.ts",
+  "tests/provisioning-gates.test.ts",
+  "tests/provisioning-engine.test.ts",
+  "tests/provisioning-ledger.test.ts",
+  "tests/provisioning-report.test.ts",
+  "tests/provider-adapters.test.ts",
+  "docs/PROVISIONING.md",
+  "docs/FULL_AUTO_MODE.md",
+  "docs/PROVIDER_ADAPTERS.md",
+  // Phase 7A: real GitHub and OpenAI adapters
+  "src/provisioning/git-local.ts",
+  "tests/github-adapter.test.ts",
+  "tests/openai-adapter.test.ts",
+  // Phase 7B: real Cloudflare adapter
+  "src/provisioning/cloudflare-local.ts",
+  "tests/cloudflare-adapter.test.ts",
+  // Phase 7C: real Telegram adapter
+  "src/provisioning/telegram-local.ts",
+  "tests/telegram-adapter.test.ts",
+  // Phase 7D: real Supabase adapter
+  "src/provisioning/supabase-local.ts",
+  "tests/supabase-adapter.test.ts",
+  // Phase 7E: real Trigger adapter
+  "src/provisioning/trigger-local.ts",
+  "tests/trigger-adapter.test.ts",
+  // Phase 8: staging launch orchestration
+  "src/launch/types.ts",
+  "src/launch/readiness.ts",
+  "src/launch/orchestrator.ts",
+  "src/launch/staging-launch.ts",
+  "src/launch/report.ts",
+  "scripts/launch-staging.ts",
+  "scripts/launch-plan.ts",
+  "scripts/launch-verify.ts",
+  "scripts/launch-report.ts",
+  "tests/staging-launch.test.ts",
+  "tests/launch-orchestrator.test.ts",
+  "tests/launch-report.test.ts",
+  "tests/launch-readiness.test.ts",
+  "docs/STAGING_LAUNCH.md",
+  "docs/LAUNCH_REPORTS.md",
+  // Phase 9: production promotion and release control
+  "src/launch/production-launch.ts",
+  "src/launch/promotion.ts",
+  "src/launch/production-readiness.ts",
+  "src/launch/release-compare.ts",
+  "src/launch/observability-check.ts",
+  "src/launch/rollback-execution.ts",
+  "scripts/promote-production.ts",
+  "scripts/launch-production.ts",
+  "scripts/production-check.ts",
+  "scripts/production-smoke.ts",
+  "scripts/release-compare.ts",
+  "scripts/observability-check.ts",
+  "tests/production-promotion.test.ts",
+  "tests/production-readiness.test.ts",
+  "tests/production-launch.test.ts",
+  "tests/release-compare.test.ts",
+  "tests/observability-check.test.ts",
+  "tests/rollback-execution.test.ts",
+  "docs/PRODUCTION_RELEASE_CONTROL.md",
+  "docs/OBSERVABILITY_CHECKS.md",
+  "docs/RELEASE_COMPARISON.md",
+  "docs/PHASE9_INDUSTRIAL_FACTORY.md",
+  "docs/PRODUCTION_PROMOTION.md",
+  ".github/workflows/staging-checks.yml.example",
+  // Phase 10: bootstrap provisioning
+  "src/bootstrap/types.ts",
+  "src/bootstrap/bootstrap-check.ts",
+  "src/bootstrap/bootstrap-plan.ts",
+  "src/bootstrap/bootstrap-engine.ts",
+  "src/bootstrap/bootstrap-report.ts",
+  "src/bootstrap/provider-scope-check.ts",
+  "src/bootstrap/secret-destinations.ts",
+  "scripts/bootstrap-check.ts",
+  "scripts/bootstrap-plan.ts",
+  "scripts/bootstrap-auto.ts",
+  "scripts/bootstrap-verify.ts",
+  "tests/bootstrap-check.test.ts",
+  "tests/bootstrap-plan.test.ts",
+  "tests/bootstrap-engine.test.ts",
+  "tests/bootstrap-report.test.ts",
+  "tests/secret-destinations.test.ts",
+  "docs/BOOTSTRAP_PROVISIONING.md",
+  "docs/CREDENTIAL_AUTOMATION.md",
+  "docs/SECRET_DESTINATIONS.md",
+  "docs/PHASE10_BOOTSTRAP.md",
+];
+
+interface ContentCheck {
+  file: string;
+  required: string[];
+  description: string;
+}
+
+const requiredContentChecks: ContentCheck[] = [
+  {
+    file: "templates/agent.yaml.template",
+    required: ["identifier_contract:", "approval_requirements:", "observability:", "ocr_policy:", "callback_token_contract:", "idempotency_contract:", "rollback:"],
+    description: "agent.yaml.template must have all Phase 1 contract sections",
+  },
+  {
+    file: "templates/identifier-contract.ts",
+    required: ["external IDs NEVER enter UUID", "requireUuid", "buildIdentifiers", "validateRowIdentifiers"],
+    description: "identifier-contract.ts must enforce external ID separation",
+  },
+  {
+    file: "templates/idempotency-key.ts",
+    required: ["LLM", "makeIdempotencyKey", "detectBatchDuplicates", "assertNoBatchDuplicates"],
+    description: "idempotency-key.ts must forbid LLM-generated keys",
+  },
+  {
+    file: "templates/observability-debug.ts",
+    required: ["trace_id", "failure_code", "REDACTED", "sanitizeMetadata", "emitDebugEvent"],
+    description: "observability-debug.ts must include required debug fields and sanitization",
+  },
+  {
+    file: "templates/file-extraction-ocr.ts",
+    required: ["degraded", "MIN_USEFUL_CHARS", "ocrAttempted", "analysisEligible", "downloadProof"],
+    description: "file-extraction-ocr.ts must include OCR and degraded-proof fields",
+  },
+  {
+    file: "templates/approval-token.sql",
+    required: ["tok", "consumed_at", "telegram_chat_id", "telegram_user_id", "action_tokens", "64"],
+    description: "approval-token.sql must include token safety constraints",
+  },
+  {
+    file: "templates/supabase-schema-contract.sql",
+    required: ["CHECK", "TypeScript", "smoke test", "debug_events", "trace_id"],
+    description: "supabase-schema-contract.sql must include check constraint parity and smoke test",
+  },
+  {
+    file: "templates/runtime/src/telegram/router.ts",
+    required: ["tok:", "callback_token_validation", "generatedCommandNames", "trigger.enqueue"],
+    description: "Telegram router must enforce auth, callback token routing, and generated command enqueue",
+  },
+  {
+    file: "templates/runtime/src/telegram/parser.ts",
+    required: ["TELEGRAM_ALLOWED_USER_IDS", "TELEGRAM_ALLOWED_CHAT_IDS", "isAuthorizedTelegramUpdate"],
+    description: "Telegram parser must normalize updates and enforce env allowlists",
+  },
+  {
+    file: "templates/runtime/src/lib/action-tokens.ts",
+    required: ["64 bytes", "consumedAt", "runApprovedAction", "markConsumed"],
+    description: "Action token runtime must preserve Telegram callback limits and consume only after success",
+  },
+  {
+    file: "templates/runtime/src/lib/debug.ts",
+    required: ["sanitizeMetadata", "REDACTED", "ENABLE_DEBUG_EVENTS"],
+    description: "Debug runtime must sanitize metadata and be env-gated",
+  },
+  {
+    file: "templates/runtime/supabase/migrations/000003_action_tokens.sql",
+    required: ["telegram_chat_id text", "telegram_user_id text", "char_length(tok) <= 20", "consumed_at"],
+    description: "Action token migration must keep Telegram IDs as text and token short",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["SUPABASE_URL=", "TELEGRAM_WEBHOOK_URL=", "TRIGGER_SECRET_KEY=", "CLOUDFLARE_WORKER_URL=", "ALLOW_LIVE_SMOKE_MUTATION=false", "ALLOW_TELEGRAM_TEST_SEND=false"],
+    description: ".env.example must include Phase 4 provider placeholders and smoke gates",
+  },
+  {
+    file: "templates/runtime/scripts/smoke-live.ts",
+    required: ["ALLOW_LIVE_SMOKE_MUTATION", "verifyCoreTables", "sendOptionalTestMessage"],
+    description: "Live smoke must verify providers and gate live mutations",
+  },
+  {
+    file: "templates/runtime/src/telegram/sender.ts",
+    required: ["ALLOW_TELEGRAM_TEST_SEND", "TEST_TELEGRAM_CHAT_ID", "getMe", "sendMessage"],
+    description: "Telegram sender must support safe getMe and gated test sends",
+  },
+  {
+    file: "templates/runtime/src/runtime/env.ts",
+    required: ["requireEnv", "optionalEnv", "redact", "checkProviderStatus", "present", "missing"],
+    description: "Runtime env helper must check providers and avoid raw secret output",
+  },
+  // Phase 5 content checks
+  {
+    file: "templates/runtime/src/supabase/migration-runner.ts",
+    required: ["planMigrations", "markApplied", "validateMigrationFiles", "FILENAME_PATTERN", "formatMigrationReport"],
+    description: "Migration runner must validate filenames, detect duplicates, track ledger, and format reports",
+  },
+  {
+    file: "templates/runtime/src/runtime/deployment-report.ts",
+    required: ["buildDeploymentReport", "formatDeploymentReport", "assertNoSecrets", "writeDeploymentReport"],
+    description: "Deployment report must build, format, check for secrets, and write reports",
+  },
+  {
+    file: "templates/runtime/scripts/apply-supabase-migrations.ts",
+    required: ["ALLOW_SUPABASE_MIGRATION_APPLY", "CONFIRM_PRODUCTION_DEPLOY", "production", "--mark-applied"],
+    description: "Migration apply script must enforce both apply gate and production gate",
+  },
+  {
+    file: "templates/runtime/scripts/deploy-cloudflare.ts",
+    required: ["ALLOW_CLOUDFLARE_DEPLOY", "CONFIRM_PRODUCTION_DEPLOY", "wrangler", "/health"],
+    description: "Cloudflare deploy script must enforce gates and verify health after deploy",
+  },
+  {
+    file: "templates/runtime/scripts/register-telegram-webhook.ts",
+    required: ["ALLOW_TELEGRAM_WEBHOOK_REGISTER", "CONFIRM_PRODUCTION_DEPLOY", "registerTelegramWebhook"],
+    description: "Telegram webhook script must enforce both webhook gate and production gate",
+  },
+  {
+    file: "templates/runtime/scripts/promote.ts",
+    required: ["CONFIRM_PRODUCTION_DEPLOY", "ALLOW_CLOUDFLARE_DEPLOY", "ALLOW_SUPABASE_MIGRATION_APPLY", "ALLOW_TELEGRAM_WEBHOOK_REGISTER"],
+    description: "Promote script must check all four deployment gates",
+  },
+  {
+    file: "templates/runtime/scripts/check-deployment-readiness.ts",
+    required: ["ReadinessCheck", "ReadinessReport", "planMigrations", "checkProviderStatus"],
+    description: "Deployment readiness check must cover providers, gates, and migration plan",
+  },
+  {
+    file: "templates/env.example.template",
+    required: [
+      "SUPABASE_URL=", "TELEGRAM_WEBHOOK_URL=", "TRIGGER_SECRET_KEY=", "CLOUDFLARE_WORKER_URL=",
+      "ALLOW_LIVE_SMOKE_MUTATION=false", "ALLOW_TELEGRAM_TEST_SEND=false",
+      "ALLOW_SUPABASE_MIGRATION_APPLY=false", "ALLOW_CLOUDFLARE_DEPLOY=false",
+      "ALLOW_TELEGRAM_WEBHOOK_REGISTER=false", "CONFIRM_PRODUCTION_DEPLOY=false",
+    ],
+    description: ".env.example must include all Phase 4 + Phase 5 placeholders and gates (all false by default)",
+  },
+  {
+    file: "templates/runtime/.env.staging.example",
+    required: ["APP_ENV=staging", "STAGING_CLOUDFLARE_WORKER_URL=", "ALLOW_CLOUDFLARE_DEPLOY=false"],
+    description: ".env.staging.example must have staging profile and deployment gates",
+  },
+  {
+    file: "templates/runtime/.env.production.example",
+    required: ["APP_ENV=production", "PRODUCTION_CLOUDFLARE_WORKER_URL=", "CONFIRM_PRODUCTION_DEPLOY=false"],
+    description: ".env.production.example must have production profile and all gates false",
+  },
+  // Phase 6 content checks
+  {
+    file: "templates/runtime/src/provisioning/types.ts",
+    required: ["ProviderAdapter", "ProvisionStep", "ProvisionPlan", "ProvisionLedger", "ProvisionContext", "not_implemented", "gate_missing"],
+    description: "provisioning types must define all core interfaces and status values",
+  },
+  {
+    file: "templates/runtime/src/provisioning/gates.ts",
+    required: ["ALLOW_AUTO_PROVISION", "CONFIRM_STAGING_PROVISION", "CONFIRM_PRODUCTION_DEPLOY", "checkStepGate", "checkAllAutoGates"],
+    description: "gates module must enforce all Phase 6 gates",
+  },
+  {
+    file: "templates/runtime/src/provisioning/engine.ts",
+    required: ["not_implemented", "gate_missing", "runProvisionEngine", "checkStepGate"],
+    description: "engine must handle not_implemented and gate_missing correctly",
+  },
+  {
+    file: "templates/runtime/src/provisioning/report.ts",
+    required: ["assertNoSecrets", "formatProvisionPlan", "formatProvisionResult", "writeReport"],
+    description: "report module must include secret assertion and format functions",
+  },
+  {
+    file: "templates/runtime/src/provisioning/adapters/mock.ts",
+    required: ["MockAdapter", "no real provider", "apply"],
+    description: "mock adapter must explicitly state it doesn't call real providers",
+  },
+  {
+    file: "templates/runtime/scripts/provision-auto.ts",
+    required: ["ALLOW_AUTO_PROVISION", "CONFIRM_STAGING_PROVISION", "CONFIRM_PRODUCTION_DEPLOY", "not_implemented", "Phase 7"],
+    description: "provision-auto must check all gates and explain Phase 7 scope",
+  },
+  {
+    file: "templates/env.example.template",
+    required: [
+      "ALLOW_AUTO_PROVISION=false", "CONFIRM_STAGING_PROVISION=false",
+      "ALLOW_SUPABASE_PROVISION=false", "ALLOW_CLOUDFLARE_PROVISION=false",
+      "ALLOW_TELEGRAM_PROVISION=false", "CONFIRM_PRODUCTION_DEPLOY=false",
+    ],
+    description: ".env.example must include all Phase 6 provisioning gates set to false",
+  },
+  // Phase 7A content checks
+  {
+    file: "templates/runtime/src/provisioning/adapters/github.ts",
+    required: ["GitHubAdapter", "ALLOW_GITHUB_PROVISION", "ALLOW_GITHUB_PUSH", "already_exists", "created", "GITHUB_TOKEN"],
+    description: "GitHub adapter must implement real apply(), check gates, and handle already_exists",
+  },
+  {
+    file: "templates/runtime/src/provisioning/adapters/github.ts",
+    required: ["GITHUB_TOKEN", "never"],
+    description: "GitHub adapter must never log the token (safety comment)",
+  },
+  {
+    file: "templates/runtime/src/provisioning/adapters/openai.ts",
+    required: ["OpenAIAdapter", "ALLOW_OPENAI_VERIFY", "OPENAI_MODEL", "verify_model"],
+    description: "OpenAI adapter must implement real verification with gate check",
+  },
+  {
+    file: "templates/runtime/src/provisioning/git-local.ts",
+    required: ["GitLocalOps", "realGitOps", "createMockGitOps", "spawnSync"],
+    description: "git-local must export injectable interface and mock factory",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["GITHUB_TOKEN=", "GITHUB_OWNER=", "GITHUB_REPO_NAME=", "ALLOW_GITHUB_PUSH=false", "OPENAI_MODEL="],
+    description: ".env.example must include Phase 7A GitHub and OpenAI env vars",
+  },
+  // Phase 7B content checks
+  {
+    file: "templates/runtime/src/provisioning/adapters/cloudflare.ts",
+    required: ["CloudflareAdapter", "ALLOW_CLOUDFLARE_DEPLOY", "ALLOW_CLOUDFLARE_SECRET_UPLOAD", "manual_required", "verify_health"],
+    description: "Cloudflare adapter must implement real apply(), check gates, and handle manual_required for secrets",
+  },
+  {
+    file: "templates/runtime/src/provisioning/adapters/cloudflare.ts",
+    required: ["CLOUDFLARE_API_TOKEN", "never"],
+    description: "Cloudflare adapter must never log the API token (safety comment)",
+  },
+  {
+    file: "templates/runtime/src/provisioning/cloudflare-local.ts",
+    required: ["CloudflareOps", "realCloudflareOps", "createMockCloudflareOps", "spawnSync"],
+    description: "cloudflare-local must export injectable interface and mock factory",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["CLOUDFLARE_API_TOKEN=", "CLOUDFLARE_ACCOUNT_ID=", "CLOUDFLARE_WORKER_NAME=", "ALLOW_CLOUDFLARE_SECRET_UPLOAD=false"],
+    description: ".env.example must include Phase 7B Cloudflare provisioning env vars",
+  },
+  // Phase 7C content checks
+  {
+    file: "templates/runtime/src/provisioning/adapters/telegram.ts",
+    required: ["TelegramAdapter", "ALLOW_TELEGRAM_WEBHOOK_REGISTER", "ALLOW_TELEGRAM_TEST_SEND", "verify_bot", "verify_webhook", "test_send"],
+    description: "Telegram adapter must implement all Phase 7C steps with gate checks",
+  },
+  {
+    file: "templates/runtime/src/provisioning/adapters/telegram.ts",
+    required: ["TELEGRAM_BOT_TOKEN", "NEVER", "never"],
+    description: "Telegram adapter must never log the bot token (safety comment)",
+  },
+  {
+    file: "templates/runtime/src/provisioning/telegram-local.ts",
+    required: ["TelegramOps", "defaultTelegramOpsFactory", "createMockTelegramOps", "getMe", "setWebhook", "getWebhookInfo", "sendMessage"],
+    description: "telegram-local must export interface, factory, and mock",
+  },
+  {
+    file: "templates/runtime/src/provisioning/telegram-local.ts",
+    required: ["NEVER log", "token", "sanitize"],
+    description: "telegram-local must sanitize output and never log the token URL",
+  },
+  // Phase 7D content checks
+  {
+    file: "templates/runtime/src/provisioning/adapters/supabase.ts",
+    required: ["SupabaseAdapter", "ALLOW_SUPABASE_PROJECT_CREATE", "ALLOW_SUPABASE_MIGRATION_APPLY", "manual_required", "verify_tables"],
+    description: "Supabase adapter must implement real apply() with gate checks and manual_required",
+  },
+  {
+    file: "templates/runtime/src/provisioning/adapters/supabase.ts",
+    required: ["SUPABASE_SERVICE_ROLE_KEY", "NEVER", "never"],
+    description: "Supabase adapter must never log the service role key (safety comment)",
+  },
+  {
+    file: "templates/runtime/src/provisioning/supabase-local.ts",
+    required: ["SupabaseOps", "defaultSupabaseOpsFactory", "createMockSupabaseOps", "tableExists", "applyMigrations", "createProject"],
+    description: "supabase-local must export interface, factory, and mock",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["SUPABASE_ACCESS_TOKEN=", "SUPABASE_PROJECT_REF=", "SUPABASE_ORG_ID=", "ALLOW_SUPABASE_PROJECT_CREATE=false"],
+    description: ".env.example must include Phase 7D Supabase provisioning env vars",
+  },
+  // Phase 7E content checks
+  {
+    file: "templates/runtime/src/provisioning/adapters/trigger.ts",
+    required: ["TriggerAdapter", "ALLOW_TRIGGER_TASK_REGISTER", "ALLOW_TRIGGER_DEPLOY", "manual_required", "verify_project", "verify_task"],
+    description: "Trigger adapter must implement real apply() with gate checks and manual_required",
+  },
+  {
+    file: "templates/runtime/src/provisioning/adapters/trigger.ts",
+    required: ["TRIGGER_SECRET_KEY", "NEVER", "never"],
+    description: "Trigger adapter must never log the secret key (safety comment)",
+  },
+  {
+    file: "templates/runtime/src/provisioning/trigger-local.ts",
+    required: ["TriggerOps", "defaultTriggerOpsFactory", "createMockTriggerOps", "verifyProject", "listTasks", "registerTasks", "parseExpectedTasks"],
+    description: "trigger-local must export interface, factory, mock, and task name parser",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["TRIGGER_PROJECT_ID=", "TRIGGER_API_URL=", "TRIGGER_EXPECTED_TASKS=", "ALLOW_TRIGGER_TASK_REGISTER=false"],
+    description: ".env.example must include Phase 7E Trigger.dev provisioning env vars",
+  },
+  // Phase 8 content checks
+  {
+    file: "templates/runtime/src/launch/types.ts",
+    required: ["LaunchStatus", "LaunchReport", "LaunchStep", "StagingLaunchOptions", "success", "partial", "blocked_missing_gate", "blocked_manual_required", "failed"],
+    description: "launch types must define all launch statuses and report shapes",
+  },
+  {
+    file: "templates/runtime/src/launch/orchestrator.ts",
+    required: ["runStagingLaunch", "ALLOW_AUTO_PROVISION", "CONFIRM_STAGING_PROVISION", "manual_required", "gate_missing", "staging"],
+    description: "orchestrator must respect gates and handle manual_required",
+  },
+  {
+    file: "templates/runtime/src/launch/report.ts",
+    required: ["formatLaunchReport", "writeLaunchReport", "assertNoSecretsInReport", "deriveLaunchStatus"],
+    description: "launch report must include secret safety check and status derivation",
+  },
+  {
+    file: "templates/runtime/scripts/launch-staging.ts",
+    required: ["runStagingLaunch", "__AGENT_NAME__", "launch-reports"],
+    description: "launch:staging script must use orchestrator and write to launch-reports",
+  },
+  // Phase 9 content checks
+  {
+    file: "templates/runtime/src/launch/types.ts",
+    required: ["blocked_no_staging_proof", "blocked_staging_not_green", "StagingProof", "ProductionLaunchOptions", "ObservabilityResult"],
+    description: "launch types must include Phase 9 production statuses and types",
+  },
+  {
+    file: "templates/runtime/src/launch/promotion.ts",
+    required: ["ALLOW_PRODUCTION_PROMOTION", "CONFIRM_PRODUCTION_DEPLOY", "readLatestStagingProof", "checkProductionPromotionGates"],
+    description: "promotion module must enforce production gates and staging proof",
+  },
+  {
+    file: "templates/runtime/src/launch/observability-check.ts",
+    required: ["checkObservability", "debug_events", "SUPABASE_SERVICE_ROLE_KEY", "NEVER"],
+    description: "observability check must use debug_events and never log service role key",
+  },
+  {
+    file: "templates/runtime/scripts/promote-production.ts",
+    required: ["runProductionLaunch", "__AGENT_NAME__", "ALLOW_PRODUCTION_PROMOTION"],
+    description: "promote:production script must require production gates",
+  },
+  {
+    file: "templates/runtime/.github/workflows/staging-checks.yml.example",
+    required: ["npm install", "npm run typecheck", "npm test", "npm run launch:plan", "No real secrets"],
+    description: "CI template must run safe checks and not include real secrets",
+  },
+  // Phase 10 content checks
+  {
+    file: "templates/runtime/src/bootstrap/types.ts",
+    required: ["BootstrapStatus", "BootstrapStep", "BootstrapPlan", "BootstrapResult", "manual_required", "gate_missing"],
+    description: "bootstrap types must define all core bootstrap types and statuses",
+  },
+  {
+    file: "templates/runtime/src/bootstrap/bootstrap-engine.ts",
+    required: ["ALLOW_BOOTSTRAP_PROVISION", "CONFIRM_BOOTSTRAP_PROVISION", "runBootstrapEngine", "gate_missing"],
+    description: "bootstrap engine must enforce both bootstrap gates",
+  },
+  {
+    file: "templates/runtime/src/bootstrap/secret-destinations.ts",
+    required: ["SECRET_DESTINATIONS", "formatSecretDestinations", "getMissingSecrets", "wrangler secret put"],
+    description: "secret destinations must include wrangler commands for Cloudflare secrets",
+  },
+  {
+    file: "templates/runtime/scripts/bootstrap-auto.ts",
+    required: ["ALLOW_BOOTSTRAP_PROVISION", "CONFIRM_BOOTSTRAP_PROVISION", "runBootstrapEngine"],
+    description: "bootstrap:auto script must check both bootstrap gates",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["ALLOW_BOOTSTRAP_PROVISION=false", "CONFIRM_BOOTSTRAP_PROVISION=false", "ALLOW_LAUNCH_NOTIFICATIONS=false"],
+    description: ".env.example must include Phase 10 bootstrap gates set to false",
+  },
+];
+
+const stateMachineFinalStateCheck = "final state proof";
 
 const ignoredDirs = new Set([".git", "node_modules", "dist"]);
 const secretPatterns = [
@@ -60,6 +641,7 @@ async function walk(dir: string): Promise<string[]> {
 }
 
 async function main() {
+  // ─── Skills ──────────────────────────────────────────────────────────────
   for (const skill of requiredSkills) {
     const skillDir = path.join(root, "skills", skill);
     const skillFile = path.join(skillDir, "SKILL.md");
@@ -72,28 +654,72 @@ async function main() {
     if (!/description:\s*.+/.test(body)) fail(`Missing description frontmatter: ${skill}`);
   }
 
+  // ─── v1 + Phase 1 templates ──────────────────────────────────────────────
   for (const template of requiredTemplates) {
-    if (!existsSync(path.join(root, "templates", template))) fail(`Missing template: ${template}`);
+    if (!existsSync(path.join(root, "templates", template))) {
+      fail(`Missing Phase 1 template: ${template}`);
+    }
   }
 
+  // ─── State machine templates ─────────────────────────────────────────────
+  for (const sm of requiredStateMachines) {
+    const smPath = path.join(root, "templates", "state-machines", sm);
+    if (!existsSync(smPath)) {
+      fail(`Missing state-machine template: state-machines/${sm}`);
+    }
+    const body = await readFile(smPath, "utf8");
+    if (!body.toLowerCase().includes(stateMachineFinalStateCheck)) {
+      fail(`State-machine template state-machines/${sm} is missing "final_state_proof" section`);
+    }
+  }
+
+  // Phase 3 runtime scaffold pack
+  for (const template of requiredRuntimeTemplates) {
+    if (!existsSync(path.join(root, "templates", "runtime", template))) {
+      fail(`Missing Phase 3 runtime template: runtime/${template}`);
+    }
+  }
+
+  // ─── Content checks ───────────────────────────────────────────────────────
+  for (const check of requiredContentChecks) {
+    const filePath = path.join(root, check.file);
+    if (!existsSync(filePath)) {
+      fail(`Missing file for content check: ${check.file}`);
+    }
+    const body = await readFile(filePath, "utf8");
+    for (const required of check.required) {
+      if (!body.includes(required)) {
+        fail(`${check.file} is missing required content: "${required}"\n  ${check.description}`);
+      }
+    }
+  }
+
+  // ─── .gitignore ───────────────────────────────────────────────────────────
   const gitignorePath = path.join(root, ".gitignore");
   if (!existsSync(gitignorePath)) fail("Missing .gitignore");
   const gitignore = await readFile(gitignorePath, "utf8");
   if (!gitignore.split(/\r?\n/).includes(".env.local")) fail(".env.local is not gitignored");
 
+  // ─── Secret scan ─────────────────────────────────────────────────────────
   const files = await walk(root);
   for (const file of files) {
     const info = await stat(file);
     if (info.size > 1024 * 1024) continue;
     const content = await readFile(file, "utf8");
     for (const pattern of secretPatterns) {
-      if (pattern.test(content)) fail(`Secret-looking value found in ${path.relative(root, file)}`);
+      if (pattern.test(content)) {
+        fail(`Secret-looking value found in ${path.relative(root, file)}`);
+      }
     }
   }
 
+  // ─── Summary ─────────────────────────────────────────────────────────────
   console.log("Factory validation passed.");
   console.log(`Skills: ${requiredSkills.length}`);
-  console.log(`Templates: ${requiredTemplates.length}`);
+  console.log(`Templates: ${requiredTemplates.length} (v1 + Phase 1)`);
+  console.log(`State machines: ${requiredStateMachines.length}`);
+  console.log(`Runtime templates: ${requiredRuntimeTemplates.length} (Phase 3–10)`);
+  console.log(`Content checks: ${requiredContentChecks.length}`);
 }
 
 main().catch((error: unknown) => {
