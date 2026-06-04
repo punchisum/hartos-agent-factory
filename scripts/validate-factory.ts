@@ -354,6 +354,30 @@ const requiredRuntimeTemplates = [
   "docs/HARTOS_STRATEGY_REVIEW.md",
   "docs/HARTOS_BUILD_PLAN_CONTRACT.md",
   "docs/HARTOS_PHASE_11F_HANDOVER.md",
+  // Phase 11G: Command Center Data Contract
+  "src/command-center/command-center-types.ts",
+  "src/command-center/card-registry.ts",
+  "src/command-center/data-contract.ts",
+  "src/command-center/read-model.ts",
+  "src/command-center/action-contract.ts",
+  "src/command-center/approval-contract.ts",
+  "src/command-center/cockpit-plan.ts",
+  "src/command-center/command-center-report.ts",
+  "src/command-center/command-center.ts",
+  "scripts/command-center-contract.ts",
+  "scripts/command-center-cards.ts",
+  "scripts/command-center-plan.ts",
+  "tests/command-center-card-registry.test.ts",
+  "tests/command-center-data-contract.test.ts",
+  "tests/command-center-read-model.test.ts",
+  "tests/command-center-action-contract.test.ts",
+  "tests/command-center-approval-contract.test.ts",
+  "tests/command-center-cockpit-plan.test.ts",
+  "docs/COMMAND_CENTER_DATA_CONTRACT.md",
+  "docs/COMMAND_CENTER_CARD_REGISTRY.md",
+  "docs/COMMAND_CENTER_ACTION_CONTRACT.md",
+  "docs/COMMAND_CENTER_COCKPIT_PLAN.md",
+  "docs/HARTOS_PHASE_11G_HANDOVER.md",
 ];
 
 interface ContentCheck {
@@ -897,6 +921,69 @@ const requiredContentChecks: ContentCheck[] = [
     file: "templates/runtime/src/hartos/handover.ts",
     required: ["generateHandover", "degrades safely", "orchestrator-"],
     description: "Handover must read latest orchestrator sidecar and degrade safely",
+  },
+  // Phase 11G content checks — Command Center data contract
+  {
+    file: "templates/runtime/src/command-center/command-center-types.ts",
+    required: ["CardDefinition", "CardGroup", "ActionState", "ApprovalCategory", "ApprovalReason", "CardReadModel", "DataContract", "CockpitPlan"],
+    description: "Command Center types must define card/action/approval/read-model/contract/plan shapes",
+  },
+  {
+    file: "templates/runtime/src/command-center/action-contract.ts",
+    required: ["ACTION_STATES", "execute_provider_mutation", "forbidden", "promote_pack", "deploy_agent", "assertNoDangerousReadOnly", "MUTATION_ACTIONS"],
+    description: "Action contract: provider mutation forbidden, mutations gated, dangerous actions never read_only",
+  },
+  {
+    file: "templates/runtime/src/command-center/approval-contract.ts",
+    required: ["APPROVAL_CATEGORIES", "APPROVAL_REASONS", "admin_approval", "provider_mutation", "pack_promotion", "assertNoDangerousWithoutApproval"],
+    description: "Approval contract must define categories/reasons and gate dangerous actions",
+  },
+  {
+    file: "templates/runtime/src/command-center/card-registry.ts",
+    required: ["CARD_REGISTRY", "orchestrator", "factory", "beezulbub", "human_control", "execute_provider_mutation"],
+    description: "Card registry must define all groups and block provider mutation",
+  },
+  {
+    file: "templates/runtime/src/command-center/data-contract.ts",
+    required: ["ALLOWED_SOURCE_ROOTS", "buildDataContract", "isAllowedSource", "command-center-reports"],
+    description: "Data contract must define local source roots (incl. command-center-reports) and assemble safely",
+  },
+  {
+    file: "templates/runtime/src/command-center/read-model.ts",
+    required: ["classifyPackUsability", "skeleton", "implementation_draft", "not_usable", "degrades safely", "hasProvenance"],
+    description: "Read model must degrade safely and never treat skeleton/draft packs as usable",
+  },
+  {
+    file: "templates/runtime/src/command-center/command-center.ts",
+    required: ["read/control surface", "NO mutation", "Orchestrator = brain", "buildCommandCenterSnapshot"],
+    description: "Command Center entry must document brain/surface rule and no mutation",
+  },
+  {
+    file: "templates/runtime/src/command-center/command-center-report.ts",
+    required: ["assertNoSecretsInReport", "command-center-reports", "formatDataContractReport", "formatCardRegistryReport", "formatCockpitPlanReport", "writeReport"],
+    description: "Report module must assert no secrets, format all reports, write to command-center-reports",
+  },
+  {
+    file: "templates/runtime/docs/COMMAND_CENTER_DATA_CONTRACT.md",
+    required: ["Orchestrator is the brain", "read/control surface", "does not build UI", "command-center-reports"],
+    description: "Data contract doc must state the brain/surface rule and no-UI/no-mutation boundaries",
+  },
+  {
+    file: "templates/runtime/docs/COMMAND_CENTER_ACTION_CONTRACT.md",
+    required: ["execute_provider_mutation", "forbidden", "Dangerous actions are never", "admin_approval"],
+    description: "Action contract doc must document forbidden provider mutation and gated dangerous actions",
+  },
+  {
+    file: "templates/runtime/generated-package.json.template",
+    required: [
+      "command-center:contract",
+      "command-center:cards",
+      "command-center:plan",
+      "command-center-card-registry.test.js",
+      "beezulbub-pack-conflicts.test.js",
+      "beezulbub-pack-implementation-engine.test.js",
+    ],
+    description: "Generated package.json must wire command-center scripts/tests and the 11F.1 11D/11E coverage patch",
   },
 ];
 
