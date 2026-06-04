@@ -17,6 +17,9 @@ import type {
   CockpitOrchestratorResponse,
   CockpitState,
 } from "./cockpit-types.js";
+import type { DomainPanel, PanelField } from "./panels/index.js";
+import type { ActionProposal, ProposalQueueItem } from "./proposals/index.js";
+import type { SourceDiagnosticsReport } from "./sources/index.js";
 
 export interface RenderOptions {
   /** When true (snapshot), embed the state and show a static banner. */
@@ -77,6 +80,190 @@ function list(items: readonly string[], emptyLabel: string): string {
   return items.map((i) => `<code>${escapeHtml(i)}</code>`).join(" ");
 }
 
+/** Escape, then turn newlines into <br/> for multi-line grounded answers. */
+function nl2br(value: string): string {
+  return escapeHtml(value).replace(/\n/g, "<br/>");
+}
+
+function bullets(label: string, items: readonly string[] | undefined): string {
+  if (!items || items.length === 0) return "";
+  return `<p class="pl"><strong>${escapeHtml(label)}:</strong></p><ul class="lst">${items
+    .map((i) => `<li>${escapeHtml(i)}</li>`)
+    .join("")}</ul>`;
+}
+
+// ─── Phase 12 — domain panels + routed intent ───────────────────────────────
+
+function panelStatusClass(status: string): string {
+  return `pstatus-${escapeHtml(status)}`;
+}
+
+function fieldClass(f: PanelField): string {
+  return f.status === "ok" ? "fok" : f.status === "no_data" ? "fnodata" : "fmiss";
+}
+
+function freshnessBadge(f: PanelField): string {
+  if (f.status !== "ok" || !f.freshness) return "";
+  const cls = f.freshness === "fresh" ? "fresh" : f.freshness === "stale" ? "stale" : "unk";
+  return ` <span class="fr ${cls}">${escapeHtml(f.freshness)}</span>`;
+}
+
+function renderPanelField(f: PanelField): string {
+  const setup = f.setupStep ? ` <em class="setup">→ ${escapeHtml(f.setupStep)}</em>` : "";
+  const metaParts = [
+    f.source ? `src: ${f.source}` : "",
+    f.lastUpdated ? `updated: ${f.lastUpdated}` : "",
+    f.confidence ? `conf: ${f.confidence}` : "",
+  ].filter(Boolean);
+  const meta = metaParts.length ? ` <span class="fmeta">(${escapeHtml(metaParts.join(" · "))})</span>` : "";
+  return `<li class="${fieldClass(f)}"><strong>${escapeHtml(f.label)}:</strong> ${escapeHtml(f.value)}${freshnessBadge(f)}${setup}${meta}</li>`;
+}
+
+// ─── Phase 14A — action proposals (non-executable, dry-run only) ─────────────
+
+function renderProposal(p: ActionProposal): string {
+  const dry = p.dryRunResult;
+  const dryHtml = dry
+    ? `<ul class="lst">
+        <li><strong>Would happen:</strong> ${escapeHtml(dry.wouldHappen)}</li>
+        <li><strong>Data it would touch:</strong> ${escapeHtml(dry.dataWouldTouch.join("; ") || "none")}</li>
+        <li><strong>Approval required:</strong> ${escapeHtml(dry.approvalRequired)}</li>
+        <li><strong>Why execution is disabled:</strong> ${escapeHtml(dry.executionDisabledReason)}</li>
+        <li><strong>Future setup to enable:</strong> ${escapeHtml(dry.futureSetupRequired.join("; ") || "n/a")}</li>
+      </ul>`
+    : "";
+  return `<article class="card proposal" data-domain="${escapeHtml(p.domain)}" data-risk="${escapeHtml(p.riskLevel)}">
+      <header><h3>${escapeHtml(p.title)}</h3><span class="badge blocked">NON-EXECUTABLE</span></header>
+      <p class="desc">${escapeHtml(p.description)}</p>
+      <ul class="meta">
+        <li>domain: ${escapeHtml(p.domain)}</li>
+        <li>risk: <strong>${escapeHtml(p.riskLevel)}</strong></li>
+        <li>status: ${escapeHtml(p.status)}</li>
+        <li>approval: ${escapeHtml(p.requiredApproval)}</li>
+      </ul>
+      <p class="desc"><strong>Expected effect:</strong> ${escapeHtml(p.expectedEffect)}</p>
+      ${dryHtml}
+      <div class="actions">
+        <button class="act blocked" disabled title="Dry-run only — cannot execute">Simulate only <span class="badge blocked">DRY-RUN</span></button>
+      </div>
+      <p class="src">${escapeHtml(p.blockedReason)}</p>
+    </article>`;
+}
+
+function renderProposalsSection(proposals: readonly ActionProposal[] | undefined): string {
+  const list = proposals ?? [];
+  const body = list.length === 0
+    ? `<p class="muted">No proposals yet. A build/improve/ops/fitness Ask HartOS request generates non-executable, dry-run-only proposal drafts here.</p>`
+    : `<div class="cards">${list.map(renderProposal).join("\n")}</div>`;
+  return `<section id="action-proposals"><h2>Action Proposals</h2>
+    <p class="muted">DRY-RUN ONLY — proposals are non-executable drafts. No real action runs, no writes, no provider calls. Execution fails closed.</p>
+    ${body}</section>`;
+}
+
+// ─── Phase 14B — persisted proposal queue ────────────────────────────────────
+
+function renderQueueItem(p: ProposalQueueItem, index: number): string {
+  const dry = p.dryRunResult;
+  const dryHtml = dry ? `<p class="src"><strong>dry-run:</strong> ${escapeHtml(dry.wouldHappen)}</p>` : "";
+  return `<article class="card proposal" data-status="${escapeHtml(p.status)}" data-risk="${escapeHtml(p.riskLevel)}">
+      <header><h3>#${index + 1} ${escapeHtml(p.title)}</h3><span class="badge blocked">NON-EXECUTABLE</span></header>
+      <ul class="meta">
+        <li>domain: ${escapeHtml(p.domain)}</li>
+        <li>risk: <strong>${escapeHtml(p.riskLevel)}</strong></li>
+        <li>status: <strong>${escapeHtml(p.status)}</strong></li>
+        <li>approval: ${escapeHtml(p.requiredApproval)}</li>
+        <li>audit: ${p.auditEvents.length} event(s)</li>
+      </ul>
+      <p class="desc">${escapeHtml(p.description)}</p>
+      ${dryHtml}
+      <div class="actions">
+        <button class="act blocked" disabled title="DRY-RUN ONLY — REAL EXECUTION DISABLED">Simulate only <span class="badge blocked">DRY-RUN</span></button>
+      </div>
+      <p class="src"><code>${escapeHtml(p.id)}</code> — REAL EXECUTION DISABLED</p>
+    </article>`;
+}
+
+function renderProposalQueueSection(queue: readonly ProposalQueueItem[] | undefined): string {
+  const list = queue ?? [];
+  const pending = list.filter((p) => p.status === "draft" || p.status === "pending_approval");
+  const history = list.filter((p) => p.status !== "draft" && p.status !== "pending_approval");
+  // Phase 14B cleanup — status counts so the queue is scannable at a glance.
+  const count = (s: ProposalQueueItem["status"]) => list.filter((p) => p.status === s).length;
+  const draft = count("draft");
+  const counts = `Pending ${pending.length} (draft ${draft}) · Rejected ${count("rejected")} · Simulated ${count("simulated_approved")} · Expired ${count("expired")}`;
+  const pendingHtml = pending.length ? `<div class="cards">${pending.map((p, i) => renderQueueItem(p, i)).join("\n")}</div>` : `<p class="muted">No pending proposals.</p>`;
+  const historyHtml = history.length ? `<h3 class="qh">History</h3><div class="cards">${history.map((p, i) => renderQueueItem(p, pending.length + i)).join("\n")}</div>` : "";
+  return `<section id="proposal-queue"><h2>Proposal Queue (${list.length})</h2>
+    <p class="muted">${escapeHtml(counts)}</p>
+    <p class="muted">Local, gitignored queue. NON-EXECUTABLE · DRY-RUN ONLY · REAL EXECUTION DISABLED. Use Ask HartOS: "Show pending proposals", "Dry run proposal &lt;n&gt;", "Reject proposal &lt;n&gt;", "Reject all draft fitness proposals", "Expire duplicate proposals", "Show proposal history".</p>
+    ${pendingHtml}${historyHtml}</section>`;
+}
+
+// ─── Phase 13.5A — read-model diagnostics ────────────────────────────────────
+
+function renderDiagnosticsSection(d: SourceDiagnosticsReport | undefined): string {
+  if (!d) return "";
+  const rows = d.domains
+    .map((dom) => `<li><strong>${escapeHtml(dom.domain)}:</strong> <span class="pstatus-${dom.status === "live" ? "available" : "configured"}">${escapeHtml(dom.status)}</span> — ${escapeHtml(dom.note)}${dom.setupStep ? ` <em class="setup">→ ${escapeHtml(dom.setupStep)}</em>` : ""}</li>`)
+    .join("\n");
+  const rejected = d.rejectedSources.length ? `<p class="src" style="color:#f85149">Rejected unsafe key(s): ${escapeHtml(d.rejectedSources.join(", "))} — use a read-only anon key.</p>` : "";
+  return `<section id="read-model-diagnostics"><h2>Read-model Diagnostics</h2>
+    <div class="summary">
+      <span>configured: ${escapeHtml(d.configuredSources.join(", ") || "none")}</span>
+      <span>enabled: ${escapeHtml(d.enabledSources.join(", ") || "none")}</span>
+      <span>disabled: ${escapeHtml(d.disabledSources.join(", ") || "none")}</span>
+      <span>missing: ${escapeHtml(d.missingSources.join(", ") || "none")}</span>
+      <span>stale: ${escapeHtml(d.staleSources.join(", ") || "none")}</span>
+      <span>rejected: ${escapeHtml(d.rejectedSources.join(", ") || "none")}</span>
+    </div>
+    ${rejected}
+    <ul class="lst">${rows}</ul></section>`;
+}
+
+function renderDomainPanel(p: DomainPanel): string {
+  const fields = p.fields.map(renderPanelField).join("\n");
+  return `<article class="card panel" id="panel-${escapeHtml(p.id)}" data-status="${escapeHtml(p.status)}">
+      <header><h3>${escapeHtml(p.title)}</h3><code class="${panelStatusClass(p.status)}">${escapeHtml(p.status)}</code></header>
+      <p class="desc">${escapeHtml(p.summary)}</p>
+      <ul class="lst fields">${fields}</ul>
+      ${bullets("Highlights", p.highlights)}
+      ${bullets("Gaps", p.gaps.slice(0, 6))}
+      ${bullets("Missing setup", p.missingSetupSteps)}
+      <p class="next"><strong>Next action:</strong> ${escapeHtml(p.nextAction)}</p>
+    </article>`;
+}
+
+function renderDomainPanels(state: CockpitState): string {
+  const panels = state.panels ?? [];
+  if (panels.length === 0) return "";
+  return `<section id="domain-panels"><h2>Domain Panels</h2>
+    <p class="muted">Read-only and degrade gracefully. Unavailable fields show <code>unknown</code> / <code>not configured</code> / <code>no data found</code> with the exact next setup step. No buttons execute anything.</p>
+    <div class="cards">${panels.map(renderDomainPanel).join("\n")}</div></section>`;
+}
+
+/** Routed intent block (Phase 12B) — shown at the top of the response detail. */
+function renderIntentBlock(r: CockpitOrchestratorResponse): string {
+  if (!r.intent) return "";
+  const suggested = r.intentSuggestedCommands && r.intentSuggestedCommands.length
+    ? `<p class="pl"><strong>Try:</strong> ${r.intentSuggestedCommands.map((c) => `<code>${escapeHtml(c)}</code>`).join(" ")}</p>`
+    : "";
+  const clarify = r.intentClarifyingQuestion ? `<p class="pl"><em>${escapeHtml(r.intentClarifyingQuestion)}</em></p>` : "";
+  const proposals = r.proposals && r.proposals.length
+    ? `<p class="pl"><strong>Proposals (non-executable):</strong></p><ul class="lst">${r.proposals
+        .map((p) => `<li>${escapeHtml(p.title)} <span class="badge blocked">${escapeHtml(p.riskLevel)} · ${escapeHtml(p.status)}</span></li>`)
+        .join("")}</ul>`
+    : "";
+  return `<div class="intent">
+      <h3>HartOS answer — <span class="badge readonly">${escapeHtml(r.intent)}</span></h3>
+      <p class="ans">${nl2br(r.intentSummary ?? "")}</p>
+      ${bullets("Highlights", r.intentHighlights)}
+      ${bullets("Gaps", r.intentGaps)}
+      ${bullets("Next steps", r.intentNextSteps)}
+      ${proposals}
+      ${clarify}${suggested}
+    </div>`;
+}
+
 /**
  * Full structured detail for the latest Orchestrator response. This is the
  * server-side counterpart of the client-side `renderDetail` in CLIENT_JS — keep
@@ -86,6 +273,7 @@ function renderResponseDetail(r: CockpitOrchestratorResponse | null): string {
   if (!r) return RESPONSE_EMPTY_STATE;
   return `
     <div class="resp">
+      ${renderIntentBlock(r)}
       <p><strong>Request:</strong> ${escapeHtml(r.request)}</p>
       <ul class="lst">
         <li>Classification: <strong>${escapeHtml(r.classification.classification)}</strong></li>
@@ -185,6 +373,27 @@ const STYLE = `
   .muted{color:#8b949e}
   code{background:#0d1117;padding:1px 4px;border-radius:4px}
   ul.lst{padding-left:18px;font-size:12px}
+  .panel ul.fields{list-style:none;padding-left:0}
+  .panel ul.fields li{margin:2px 0;border-left:2px solid #30363d;padding-left:8px}
+  .panel li.fok{border-left-color:#3fb950}
+  .panel li.fnodata{border-left-color:#d29922}
+  .panel li.fmiss{border-left-color:#6e7681}
+  .panel .setup{color:#58a6ff;font-style:italic}
+  .panel .fmeta{color:#6e7681;font-size:10px}
+  .panel .next{font-size:12px;color:#c9d1d9;margin-top:8px}
+  .pstatus-available,.pstatus-detected{color:#3fb950}
+  .pstatus-configured{color:#d29922}
+  .pstatus-unconfigured,.pstatus-unavailable{color:#8b949e}
+  .intent{border:1px solid #1f6feb;border-radius:8px;padding:10px;margin-bottom:12px;background:#0d1b2e}
+  .intent h3{margin:0 0 6px;font-size:13px}
+  .intent .ans{font-size:13px;color:#e6edf3}
+  .pl{margin:6px 0 0;font-size:12px}
+  .fr{font-size:9px;border-radius:8px;padding:1px 5px;margin-left:4px}
+  .fr.fresh{background:#238636;color:#fff}
+  .fr.stale{background:#d29922;color:#000}
+  .fr.unk{background:#30363d;color:#c9d1d9}
+  .proposal{border-color:#8957e5}
+  .proposal header h3{color:#d2a8ff}
 `;
 
 // Client-side mirror of renderResponseDetail. A live Ask HartOS update must
@@ -205,11 +414,34 @@ const CLIENT_JS = `
       if(!items || !items.length) return '<span class="muted">' + esc(empty) + '</span>';
       return items.map(function(i){ return '<code>' + esc(i) + '</code>'; }).join(' ');
     }
+    function bull(label, items){
+      if(!items || !items.length) return '';
+      return '<p class="pl"><strong>' + esc(label) + ':</strong></p><ul class="lst">'
+        + items.map(function(i){ return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>';
+    }
+    function nl2br(v){ return esc(v).replace(/\\n/g, '<br/>'); }
+    function renderIntent(r){
+      if(!r.intent) return '';
+      var sug = (r.intentSuggestedCommands && r.intentSuggestedCommands.length)
+        ? '<p class="pl"><strong>Try:</strong> ' + r.intentSuggestedCommands.map(function(c){ return '<code>' + esc(c) + '</code>'; }).join(' ') + '</p>' : '';
+      var clar = r.intentClarifyingQuestion ? '<p class="pl"><em>' + esc(r.intentClarifyingQuestion) + '</em></p>' : '';
+      var props = (r.proposals && r.proposals.length)
+        ? '<p class="pl"><strong>Proposals (non-executable):</strong></p><ul class="lst">'
+          + r.proposals.map(function(p){ return '<li>' + esc(p.title) + ' <span class="badge blocked">' + esc(p.riskLevel) + ' · ' + esc(p.status) + '</span></li>'; }).join('') + '</ul>'
+        : '';
+      return '<div class="intent"><h3>HartOS answer — <span class="badge readonly">' + esc(r.intent) + '</span></h3>'
+        + '<p class="ans">' + nl2br(r.intentSummary || '') + '</p>'
+        + bull('Highlights', r.intentHighlights)
+        + bull('Gaps', r.intentGaps)
+        + bull('Next steps', r.intentNextSteps)
+        + props + clar + sug + '</div>';
+    }
     function renderDetail(r){
       if(!r) return '<p class="muted">No Orchestrator response yet. Use Ask HartOS to send a request.</p>';
       var c = r.classification || {};
       var llm = r.llmSummary ? '<li>LLM summary: ' + esc(r.llmSummary) + ' <em>(' + esc(r.llmProvider || 'deterministic') + '/' + esc(r.llmMode || 'fallback') + ')</em></li>' : '';
       return '<div class="resp">'
+        + renderIntent(r)
         + '<p><strong>Request:</strong> ' + esc(r.request) + '</p>'
         + '<ul class="lst">'
         + '<li>Classification: <strong>' + esc(c.classification) + '</strong></li>'
@@ -243,7 +475,7 @@ const CLIENT_JS = `
         });
         var data = await res.json();
         if(!res.ok){ statusEl.textContent = 'Error: ' + (data && data.error ? data.error : res.status); return; }
-        statusEl.textContent = 'Done. Classification: ' + data.classification.classification;
+        statusEl.textContent = 'Done. Intent: ' + (data.intent || (data.classification && data.classification.classification));
         if(detail) detail.innerHTML = renderDetail(data);
       }catch(err){ statusEl.textContent = 'Local error: ' + err; }
     });
@@ -301,6 +533,11 @@ export function renderCockpitHtml(state: CockpitState, options: RenderOptions = 
 </header>
 <div class="layout">
   <nav>
+    <a href="#domain-panels"><strong>Domain Panels</strong></a>
+    <a href="#read-model-diagnostics"><strong>Read-model Diagnostics</strong></a>
+    <a href="#proposal-queue"><strong>Proposal Queue</strong></a>
+    <a href="#action-proposals"><strong>Action Proposals</strong></a>
+    <hr/>
     <strong>Card groups</strong>
     ${nav}
     <hr/>
@@ -320,6 +557,10 @@ export function renderCockpitHtml(state: CockpitState, options: RenderOptions = 
       <span>reports: ${s.reportCount}</span>
       <span>next: <code>${escapeHtml(s.nextRecommendedCommand)}</code></span>
     </div>
+    ${renderDomainPanels(state)}
+    ${renderDiagnosticsSection(state.sourceDiagnostics)}
+    ${renderProposalQueueSection(state.proposalQueue)}
+    ${renderProposalsSection(state.latestResponse?.proposals)}
     ${groupsHtml}
     ${renderRealAgents(state)}
     ${renderRealData(state)}

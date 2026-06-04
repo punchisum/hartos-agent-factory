@@ -23,6 +23,18 @@ import type { OrchestratorResult } from "../hartos/orchestrator-types.js";
 import { runOrchestrator, DEFAULT_REPORTS_DIR } from "../hartos/orchestrator.js";
 import { ACTION_STATES } from "../command-center/action-contract.js";
 import { LlmGateway } from "../llm/llm-gateway.js";
+import { buildCockpitState } from "./cockpit-read-model.js";
+import { routeCockpitIntent, parseProposalRef } from "./cockpit-intent-router.js";
+import {
+  saveProposal,
+  expireStaleProposals,
+  rejectProposal,
+  dryRunProposalInQueue,
+  rejectAllDraftProposals,
+  expireDuplicateProposals,
+  resolveRef,
+  listProposals,
+} from "./proposals/index.js";
 import {
   validateRequest,
   createRequestId,
@@ -171,6 +183,99 @@ export async function askOrchestrator(
     response.llmMode = llm.mode;
   } catch {
     // LLM is strictly optional; never let it break a local read-only run.
+  }
+
+  // Phase 12B — deterministic cockpit intent routing, grounded in the domain
+  // panels + the orchestrator's own deterministic facts. Additive: a failure
+  // here never breaks the read-only orchestrator run.
+  try {
+    // Expire stale queued proposals before reading/answering (local-only).
+    if (shouldWrite) {
+      try { await expireStaleProposals(cwd, response.createdAt); } catch { /* degrade */ }
+    }
+    const state = await buildCockpitState({ cwd });
+    const intentResult = routeCockpitIntent({
+      request,
+      panels: state.panels ?? [],
+      systemSummary: state.summary,
+      integration: {
+        configPresent: state.agentIntegration?.configPresent ?? false,
+        agentsConfigured: state.agentIntegration?.configuredAgents ?? 0,
+        agentsDetected: state.agentIntegration?.detectedAgents ?? 0,
+        readModelsEnabled: state.readModels?.enabledReadModels ?? 0,
+      },
+      llm: { provider: response.llmProvider ?? null, mode: response.llmMode ?? null },
+      now: response.createdAt,
+      env: process.env,
+      ...(state.sourceDiagnostics ? { diagnostics: state.sourceDiagnostics } : {}),
+      proposalQueue: state.proposalQueue ?? [],
+      orchestrator: {
+        classification: result.classification.classification,
+        domain: result.classification.domain,
+        strategyReview: response.strategyReview,
+        ctoReview: response.ctoReview,
+        buildPlanSummary: response.buildPlanSummary,
+        capabilityGaps: response.capabilityGaps,
+        nextRecommendedCommand: response.nextRecommendedCommand,
+      },
+    });
+    response.intent = intentResult.intent;
+    response.intentTitle = intentResult.title;
+    response.intentSummary = intentResult.summary;
+    response.intentHighlights = intentResult.highlights;
+    response.intentGaps = intentResult.gaps;
+    response.intentNextSteps = intentResult.nextSteps;
+    response.intentSuggestedCommands = intentResult.suggestedCommands;
+    response.intentClarifyingQuestion = intentResult.clarifyingQuestion;
+    response.panels = state.panels;
+    response.proposals = intentResult.proposals;
+
+    // Phase 14B — persist newly generated proposals + run queue commands.
+    if (shouldWrite) {
+      // Save generated drafts to the local queue (degrades if storage absent).
+      for (const proposal of intentResult.proposals) {
+        try { await saveProposal(cwd, proposal, response.createdAt); } catch { /* keep response-only */ }
+      }
+      // Local queue mutations for reject / dry-run commands (never executes).
+      if (intentResult.intent === "proposal_reject" || intentResult.intent === "proposal_dryrun") {
+        const ref = parseProposalRef(request);
+        try {
+          const target = await resolveRef(cwd, ref);
+          if (!target) {
+            response.intentSummary = `No matching proposal for "${ref.id ?? ref.number ?? "(unspecified)"}". Use "Show pending proposals" to see valid numbers/ids.`;
+          } else if (intentResult.intent === "proposal_reject") {
+            const updated = await rejectProposal(cwd, ref, response.createdAt);
+            response.intentSummary = `Rejected proposal ${target.id} (${target.title}). Local queue updated; no execution. Status: ${updated?.status ?? "rejected"}.`;
+          } else {
+            const updated = await dryRunProposalInQueue(cwd, ref, response.createdAt, process.env);
+            const dr = updated?.dryRunResult;
+            response.intentSummary = `Dry-run for proposal ${target.id} (${target.title}): ${dr?.wouldHappen ?? "simulated"}. ${dr?.executionDisabledReason ?? "Execution disabled."}`;
+          }
+        } catch {
+          response.intentSummary = "Proposal command could not be applied to the local queue.";
+        }
+      }
+      // Phase 14B cleanup — bulk local-only queue hygiene (never executes).
+      else if (intentResult.intent === "proposal_reject_all_fitness") {
+        try {
+          const res = await rejectAllDraftProposals(cwd, response.createdAt, "fitness");
+          response.intentSummary = `Rejected ${res.count} draft/pending fitness proposal(s) in the local queue. No execution.`;
+        } catch {
+          response.intentSummary = "Could not reject draft fitness proposals (local queue).";
+        }
+      } else if (intentResult.intent === "proposal_expire_duplicates") {
+        try {
+          const res = await expireDuplicateProposals(cwd, response.createdAt);
+          response.intentSummary = `Expired ${res.count} duplicate proposal(s) (kept the newest of each title/domain/action). Local queue only; no execution.`;
+        } catch {
+          response.intentSummary = "Could not expire duplicate proposals (local queue).";
+        }
+      }
+      // Refresh the persisted queue snapshot onto the response.
+      try { response.proposalQueue = await listProposals(cwd); } catch { /* ignore */ }
+    }
+  } catch {
+    // Intent routing is additive; never let it break a local read-only run.
   }
 
   if (shouldWrite) {

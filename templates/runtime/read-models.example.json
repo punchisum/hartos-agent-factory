@@ -19,8 +19,10 @@
       "mode": "supabase_readonly",
       "supabaseUrlEnv": "HARTOS_FITNESS_SUPABASE_URL",
       "supabaseKeyEnv": "HARTOS_FITNESS_SUPABASE_READONLY_KEY",
+      "rpcUserIdEnv": "HARTOS_USER_ID",
+      "rpcAgentIdEnv": "HARTOS_AGENT_ID",
       "allowedTables": ["derived_daily_state", "derived_latest_state", "canonical_workouts", "canonical_health"],
-      "allowedRpcs": [],
+      "allowedRpcs": ["get_fitness_today_state", "get_fitness_today_nutrition", "get_fitness_recent_workouts", "get_fitness_weekly_summary"],
       "forbiddenOperations": ["insert", "update", "delete", "upsert", "rpc_mutation"]
     }
   ]

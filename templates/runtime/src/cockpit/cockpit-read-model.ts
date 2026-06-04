@@ -20,6 +20,9 @@ import { ACTION_STATES } from "../command-center/action-contract.js";
 import { getApprovalCategory } from "../command-center/approval-contract.js";
 import { buildAgentIntegrationSummary } from "../agents/agent-read-model.js";
 import { buildReadModelRegistrySummary } from "../read-models/read-model-report.js";
+import { buildDomainPanels, gatherPanelInputs } from "./panels/index.js";
+import { buildSourceDiagnostics, type SourceDiagnosticsReport } from "./sources/index.js";
+import { listProposals, type ProposalQueueItem } from "./proposals/index.js";
 import type {
   CockpitActionView,
   CockpitCardGroupView,
@@ -154,6 +157,34 @@ export async function buildCockpitState(options: CockpitReadModelOptions = {}): 
   const agentIntegration = await buildAgentIntegrationSummary({ cwd });
   const readModels = await buildReadModelRegistrySummary({ cwd });
 
+  // Phase 12A — custom domain panels built from the same read-only inputs.
+  const panelInputs = await gatherPanelInputs({
+    cwd,
+    agentIntegration,
+    readModels,
+    reports,
+    now: now.toISOString(),
+  });
+  const panels = buildDomainPanels(panelInputs);
+
+  // Phase 13.5A — read-model diagnostics (per-domain status, never secrets).
+  let sourceDiagnostics: SourceDiagnosticsReport | undefined;
+  try {
+    if (panelInputs.sources) {
+      sourceDiagnostics = await buildSourceDiagnostics({ cwd, now: now.toISOString(), sources: panelInputs.sources, readModelSummaries: readModels.summaries });
+    }
+  } catch {
+    sourceDiagnostics = undefined;
+  }
+
+  // Phase 14B — persisted proposal queue (local, gitignored, read-only here).
+  let proposalQueue: ProposalQueueItem[];
+  try {
+    proposalQueue = await listProposals(cwd);
+  } catch {
+    proposalQueue = [];
+  }
+
   const readOnlyActions = actionsInState("read_only");
   const localReportActions = actionsInState("local_report_generation");
   const approvalRequiredActions = actionsInState("approval_required");
@@ -190,5 +221,8 @@ export async function buildCockpitState(options: CockpitReadModelOptions = {}): 
     latestResponse,
     agentIntegration,
     readModels,
+    panels,
+    sourceDiagnostics,
+    proposalQueue,
   };
 }

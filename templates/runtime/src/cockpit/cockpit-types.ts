@@ -26,6 +26,10 @@ import type {
 } from "../command-center/command-center-types.js";
 import type { AgentIntegrationSummary } from "../agents/agent-types.js";
 import type { ReadModelRegistrySummary } from "../read-models/read-model-types.js";
+import type { DomainPanel } from "./panels/index.js";
+import type { CockpitIntent } from "./cockpit-intent-router.js";
+import type { ActionProposal, ProposalQueueItem } from "./proposals/index.js";
+import type { SourceDiagnosticsReport } from "./sources/index.js";
 
 export type CockpitMode = "local";
 
@@ -64,6 +68,21 @@ export interface CockpitOrchestratorResponse {
   llmSummary?: string | null;
   llmProvider?: string | null;
   llmMode?: string | null;
+  /** Phase 12B — routed cockpit intent + grounded answer (deterministic). */
+  intent?: CockpitIntent;
+  intentTitle?: string;
+  intentSummary?: string;
+  intentHighlights?: string[];
+  intentGaps?: string[];
+  intentNextSteps?: string[];
+  intentSuggestedCommands?: string[];
+  intentClarifyingQuestion?: string | null;
+  /** Phase 12A — domain panels captured at response time. */
+  panels?: DomainPanel[];
+  /** Phase 14A — non-executable action proposal drafts (dry-run only). */
+  proposals?: ActionProposal[];
+  /** Phase 14B — the local proposal queue snapshot after this request. */
+  proposalQueue?: ProposalQueueItem[];
 }
 
 // ─── Card views (contract + read model merged for rendering) ────────────────
@@ -166,6 +185,14 @@ export interface CockpitState {
   agentIntegration?: AgentIntegrationSummary;
   /** Phase 11I — read-only real data integration (disabled by default). */
   readModels?: ReadModelRegistrySummary;
+  /** Phase 12A — custom domain panels (Fitness, Ops, Factory). Read-only. */
+  panels?: DomainPanel[];
+  /** Phase 14A — action proposal drafts from the latest Ask (non-executable). */
+  proposals?: ActionProposal[];
+  /** Phase 13.5A — read-model source diagnostics. */
+  sourceDiagnostics?: SourceDiagnosticsReport;
+  /** Phase 14B — persisted local proposal queue (non-executable). */
+  proposalQueue?: ProposalQueueItem[];
 }
 
 // ─── Request validation ─────────────────────────────────────────────────────

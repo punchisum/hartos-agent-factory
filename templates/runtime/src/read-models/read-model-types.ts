@@ -16,6 +16,20 @@ export type ReadModelConfidence = "low" | "medium" | "high";
 export const FORBIDDEN_OPERATIONS = ["insert", "update", "delete", "upsert", "rpc_mutation"] as const;
 export type ForbiddenOperation = (typeof FORBIDDEN_OPERATIONS)[number];
 
+/**
+ * Phase 13.6 — precise status for an RPC-backed read-model (Fitness). These map
+ * the read-only RPC outcome so the cockpit can show the exact next setup step.
+ * Never carries a secret value.
+ */
+export type FitnessRpcStatus =
+  | "rpc_configured"
+  | "rpc_live"
+  | "rpc_missing_env"
+  | "rpc_unavailable"
+  | "rpc_forbidden"
+  | "rpc_no_rows"
+  | "rpc_shape_mismatch";
+
 /** One read-model entry from read-models.local.json. */
 export interface ReadModelConfig {
   id: string;
@@ -27,6 +41,14 @@ export interface ReadModelConfig {
   allowedTables: string[];
   allowedRpcs: string[];
   forbiddenOperations: ForbiddenOperation[];
+  /**
+   * Phase 13.6 — optional env var NAMES (never values) holding the user / agent
+   * id passed as read-only RPC args (e.g. p_user_id / p_agent_id). Default to
+   * HARTOS_USER_ID / HARTOS_AGENT_ID when omitted. These are ids, not secrets,
+   * and are still only ever referenced by name here.
+   */
+  rpcUserIdEnv?: string;
+  rpcAgentIdEnv?: string;
 }
 
 export interface ReadModelsFile {
@@ -58,6 +80,11 @@ export interface ReadModelSummary {
   recommendation: string;
   dataFreshness: string | null;
   degradedSources: string[];
+  /**
+   * Phase 13.6 — when this summary was produced through read-only RPCs (Fitness),
+   * the precise RPC outcome. Undefined for table-backed summaries.
+   */
+  rpcStatus?: FitnessRpcStatus;
 }
 
 export interface ReadModelRegistrySummary {

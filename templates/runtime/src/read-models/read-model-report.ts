@@ -23,6 +23,7 @@ import { SupabaseReadClient } from "./supabase-read-client.js";
 import { buildOpsReadModelSummary } from "./ops-read-model.js";
 import { buildFitnessReadModelSummary } from "./fitness-read-model.js";
 import { containsSecret } from "../llm/redaction.js";
+import { isServiceRoleKey } from "../cockpit/sources/secret-guard.js";
 
 export const DEFAULT_READ_MODEL_REPORTS_DIR = "read-model-reports";
 
@@ -33,6 +34,8 @@ function defaultClientFactory(config: ReadModelConfig, env: Env): SupabaseReadCl
   const url = env[config.supabaseUrlEnv];
   const key = env[config.supabaseKeyEnv];
   if (!url || !key) return undefined;
+  // Phase 13 — refuse service-role keys for the read-only cockpit boundary.
+  if (isServiceRoleKey(key)) return undefined;
   return new SupabaseReadClient({
     url,
     key,
@@ -40,6 +43,9 @@ function defaultClientFactory(config: ReadModelConfig, env: Env): SupabaseReadCl
     allowedRpcs: config.allowedRpcs,
   });
 }
+
+/** Exposed for tests — verifies the service-role guard rejects unsafe keys. */
+export const defaultClientFactoryForTest = defaultClientFactory;
 
 export interface ReadModelRegistryOptions {
   cwd?: string;
@@ -66,7 +72,11 @@ export async function buildReadModelRegistrySummary(
     const live = isReadModelLive(avail);
     const client = live ? clientFactory(config, env) : undefined;
     if (config.type === "fitness") {
-      summaries.push(await buildFitnessReadModelSummary(config, avail, client));
+      // Phase 13.6 — resolve read-only RPC arg ids by env NAME (never logged).
+      const userIdEnv = config.rpcUserIdEnv ?? "HARTOS_USER_ID";
+      const agentIdEnv = config.rpcAgentIdEnv ?? "HARTOS_AGENT_ID";
+      const rpcArgs = { userId: env[userIdEnv], agentId: env[agentIdEnv], userIdEnv, agentIdEnv };
+      summaries.push(await buildFitnessReadModelSummary(config, avail, client, rpcArgs));
     } else {
       summaries.push(await buildOpsReadModelSummary(config, avail, client));
     }

@@ -38,7 +38,14 @@ export interface FetchResponseLike {
 }
 export type FetchLike = (url: string, init?: Record<string, unknown>) => Promise<FetchResponseLike>;
 
-export class SupabaseReadError extends Error {}
+export class SupabaseReadError extends Error {
+  /** PostgREST HTTP status when the failure came from a response (not allowlisting). */
+  readonly status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export class SupabaseReadClient {
   private readonly config: SupabaseReadConfig;
@@ -79,7 +86,7 @@ export class SupabaseReadClient {
 
     const url = `${this.config.url.replace(/\/$/, "")}/rest/v1/${table}?${params.toString()}`;
     const res = await this.fetchImpl(url, { method: "GET", headers: this.headers() });
-    if (!res.ok) throw new SupabaseReadError(`Read failed for "${table}" (status ${res.status}).`);
+    if (!res.ok) throw new SupabaseReadError(`Read failed for "${table}" (status ${res.status}).`, res.status);
     const body = await res.json();
     return Array.isArray(body) ? (body as Array<Record<string, unknown>>) : [];
   }
@@ -98,7 +105,7 @@ export class SupabaseReadClient {
       headers: { ...this.headers(), "content-type": "application/json" },
       body: JSON.stringify(args),
     });
-    if (!res.ok) throw new SupabaseReadError(`RPC "${name}" failed (status ${res.status}).`);
+    if (!res.ok) throw new SupabaseReadError(`RPC "${name}" failed (status ${res.status}).`, res.status);
     return res.json();
   }
 }

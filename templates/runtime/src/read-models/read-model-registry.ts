@@ -46,6 +46,9 @@ function coerce(raw: unknown): ReadModelConfig | null {
     allowedTables: asStringArray(r["allowedTables"]),
     allowedRpcs: asStringArray(r["allowedRpcs"]),
     forbiddenOperations: forbidden.length > 0 ? forbidden : [...FORBIDDEN_OPERATIONS],
+    // Phase 13.6 — optional RPC arg env var NAMES (never values).
+    ...(typeof r["rpcUserIdEnv"] === "string" ? { rpcUserIdEnv: r["rpcUserIdEnv"] } : {}),
+    ...(typeof r["rpcAgentIdEnv"] === "string" ? { rpcAgentIdEnv: r["rpcAgentIdEnv"] } : {}),
   };
 }
 

@@ -33,6 +33,42 @@ try {
   console.log("\nHartOS Cockpit — Ask HartOS: __AGENT_NAME__");
   console.log(`Thread: ${response.threadId}`);
   console.log(`Request: ${response.request}`);
+  // Phase 12B — routed intent + grounded answer first (this is the useful bit).
+  if (response.intent) {
+    console.log(`\nHartOS answer [${response.intent}]:`);
+    console.log(response.intentSummary ?? "");
+    if (response.intentHighlights?.length) console.log(`Highlights: ${response.intentHighlights.join(" | ")}`);
+    if (response.intentGaps?.length) console.log(`Gaps: ${response.intentGaps.slice(0, 5).join(" | ")}`);
+    if (response.intentNextSteps?.length) console.log(`Next steps: ${response.intentNextSteps.join(" | ")}`);
+    if (response.intentClarifyingQuestion) console.log(`Clarify: ${response.intentClarifyingQuestion}`);
+    if (response.intentSuggestedCommands?.length) console.log(`Try: ${response.intentSuggestedCommands.join(" | ")}`);
+    console.log("");
+  }
+  // Phase 14A — non-executable action proposal drafts (dry-run only).
+  if (response.proposals?.length) {
+    console.log("Action proposals (NON-EXECUTABLE / DRY-RUN ONLY):");
+    for (const p of response.proposals) {
+      console.log(`  • [${p.domain}/${p.riskLevel}] ${p.title} — status=${p.status}, approval=${p.requiredApproval}`);
+      if (p.dryRunResult) console.log(`    dry-run: ${p.dryRunResult.wouldHappen} (${p.dryRunResult.executionDisabledReason})`);
+    }
+    console.log("");
+  }
+  // Phase 14B — local proposal queue snapshot (non-executable) with status counts.
+  if (response.proposalQueue?.length) {
+    const q = response.proposalQueue;
+    const c = (s: string) => q.filter((p) => p.status === s).length;
+    const draft = c("draft");
+    const pending = draft + c("pending_approval");
+    console.log(
+      `Proposal queue (${q.length}) — NON-EXECUTABLE / DRY-RUN ONLY: pending ${pending} (draft ${draft}), rejected ${c("rejected")}, simulated ${c("simulated_approved")}, expired ${c("expired")}.`
+    );
+    const active = q.filter((p) => p.status === "draft" || p.status === "pending_approval");
+    const show = (active.length ? active : q).slice(0, 5);
+    show.forEach((p, i) => {
+      console.log(`  ${i + 1}. [${p.domain}/${p.riskLevel}] ${p.title} — ${p.status} (${p.id})`);
+    });
+    console.log("");
+  }
   console.log(`Classification: ${response.classification.classification} (domain: ${response.classification.domain}, risk: ${response.classification.riskLevel})`);
   console.log(`Strategy: ${response.strategyReview ?? "n/a"}`);
   console.log(`CTO: ${response.ctoReview ?? "n/a"}`);
