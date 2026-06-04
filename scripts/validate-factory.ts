@@ -280,6 +280,23 @@ const requiredRuntimeTemplates = [
   "docs/BEEZULBUB_LIVE_SCOUT.md",
   "docs/BEEZULBUB_BATCH_DIGEST.md",
   "docs/BEEZULBUB_GITHUB_SEARCH.md",
+  // Phase 11C: Pack skeleton generation
+  "src/beezulbub/pack-types.ts",
+  "src/beezulbub/pack-plan.ts",
+  "src/beezulbub/pack-generator.ts",
+  "src/beezulbub/pack-registry.ts",
+  "src/beezulbub/pack-safety.ts",
+  "src/beezulbub/pack-report.ts",
+  "scripts/beezulbub-pack-plan.ts",
+  "scripts/beezulbub-pack-generate.ts",
+  "scripts/beezulbub-pack-list.ts",
+  "tests/beezulbub-pack-plan.test.ts",
+  "tests/beezulbub-pack-generator.test.ts",
+  "tests/beezulbub-pack-registry.test.ts",
+  "tests/beezulbub-pack-safety.test.ts",
+  "docs/BEEZULBUB_PACKS.md",
+  "docs/ADAPTIVE_PACK_SKELETONS.md",
+  "docs/PACK_MANIFEST_CONTRACT.md",
 ];
 
 interface ContentCheck {
@@ -700,6 +717,27 @@ const requiredContentChecks: ContentCheck[] = [
     required: ["BEEZULBUB_ALLOW_NETWORK=false", "BEEZULBUB_ALLOW_CLONE=false", "BEEZULBUB_MAX_CANDIDATES="],
     description: ".env.example must include Phase 11B Beezulbub network/clone gates",
   },
+  // Phase 11C content checks
+  {
+    file: "templates/runtime/src/beezulbub/pack-types.ts",
+    required: ["PackManifest", "PackGenerateOptions", "PackGenerateResult", "PackPlanResult", "PackStatus", "skeleton"],
+    description: "Pack types must define all manifest/generation/plan shapes and skeleton status",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/pack-generator.ts",
+    required: ["generatePack", "blocked_missing_approval", "blocked_bad_verdict", "blocked_existing_pack", "approve-devour", "BEEZULBUB_ALLOW_PACK_GENERATE"],
+    description: "Pack generator must enforce both approval flag and env gate, and handle all block states",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/pack-safety.ts",
+    required: ["scanPackContent", "redactSecrets", "formatSafetyIssues", "forbidden_file", ".env"],
+    description: "Pack safety scanner must detect secrets and forbidden files like .env",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["BEEZULBUB_ALLOW_PACK_GENERATE=false", "BEEZULBUB_PACK_OUTPUT_DIR=packs"],
+    description: ".env.example must include Phase 11C pack generation gates",
+  },
 ];
 
 const stateMachineFinalStateCheck = "final state proof";
@@ -813,7 +851,7 @@ async function main() {
   console.log(`Skills: ${requiredSkills.length}`);
   console.log(`Templates: ${requiredTemplates.length} (v1 + Phase 1)`);
   console.log(`State machines: ${requiredStateMachines.length}`);
-  console.log(`Runtime templates: ${requiredRuntimeTemplates.length} (Phase 3–11B)`);
+  console.log(`Runtime templates: ${requiredRuntimeTemplates.length} (Phase 3–11C)`);
   console.log(`Content checks: ${requiredContentChecks.length}`);
 }
 

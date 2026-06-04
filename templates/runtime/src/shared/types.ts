@@ -88,6 +88,9 @@ export interface Env {
   BEEZULBUB_MAX_CANDIDATES?: string;
   BEEZULBUB_ALLOW_NETWORK?: string;
   BEEZULBUB_ALLOW_CLONE?: string;
+  // Phase 11C: pack generation
+  BEEZULBUB_ALLOW_PACK_GENERATE?: string;
+  BEEZULBUB_PACK_OUTPUT_DIR?: string;
 }
 
 export interface GeneratedCommand {

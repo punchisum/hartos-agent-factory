@@ -1,0 +1,603 @@
+# HartOS Agent Factory v2 — Phase 11C Prompt
+
+## Beezulbub Adaptive Pack Skeleton Generation
+
+Repo:
+`C:\Users\Hart Pun\Documents\GitHub\hartos-agent-factory`
+
+## Current Status
+
+Phases 1–11B are complete.
+
+Phase 11B added:
+
+* Beezulbub live scout
+* GitHub metadata search through injectable fetch
+* network gate: `BEEZULBUB_ALLOW_NETWORK`
+* batch digestion
+* candidate comparison
+* manual clone workflow
+* safe URL digest handling
+* no real external network calls in tests
+* no third-party code copying
+* no pack generation yet
+
+Validation after Phase 11B:
+
+* `npm run typecheck` ✅
+* `npm run validate` ✅ 217 templates, 78 content checks
+* `npm test` ✅ 584/584
+* generated `test-agent-v11b` passed 624/624
+
+Now implement **Phase 11C only**.
+
+---
+
+# Phase 11C Goal
+
+Phase 11C turns approved Beezulbub digests into **HartOS-compatible adaptive pack skeletons**.
+
+It should bridge:
+
+```text
+Beezulbub found useful capability
+→ digest/scored it
+→ recommended DEVOUR/PARTIAL_DEVOUR
+→ now create a safe pack skeleton for future implementation
+```
+
+Important: Phase 11C generates **skeletons, manifests, adaptation docs, stubs, and tests**.
+
+It must **not** blindly copy third-party code.
+
+---
+
+# Core Doctrine
+
+```text
+Absorb ability.
+Reject poison.
+Generate skeleton.
+Do not copy architecture.
+Do not copy code blindly.
+```
+
+Beezulbub can now create a pack target, but the generated pack must be HartOS-shaped:
+
+```text
+Supabase source of truth
+Cloudflare/Trigger-ready boundaries
+approval gates
+tests
+smoke checks
+docs
+no secrets
+no direct production mutation
+```
+
+---
+
+# Scope
+
+Implement:
+
+```text
+1. Pack plan generation from latest digest/batch report
+2. Pack skeleton generation from approved DEVOUR/PARTIAL_DEVOUR digest
+3. Pack manifest format
+4. Pack registry
+5. Pack safety scanner
+6. Pack list/report command
+7. Pack tests/docs/smoke placeholders
+8. No third-party code copying
+```
+
+Do **not** implement:
+
+* CTO Agent
+* Orchestrator
+* Command Center
+* Obsidian integration
+* self-healing
+* real app generation
+* automatic third-party source copying
+* production deployment of packs
+
+---
+
+# Commands to Add
+
+Add generated-agent package scripts:
+
+```json
+{
+  "beezulbub:pack-plan": "node --experimental-strip-types scripts/beezulbub-pack-plan.ts",
+  "beezulbub:pack-generate": "node --experimental-strip-types scripts/beezulbub-pack-generate.ts",
+  "beezulbub:pack-list": "node --experimental-strip-types scripts/beezulbub-pack-list.ts"
+}
+```
+
+Expected usage:
+
+```bash
+npm run beezulbub:pack-plan
+npm run beezulbub:pack-plan -- --digest=beezulbub-reports/digest-xxx.json
+npm run beezulbub:pack-plan -- --batch=beezulbub-reports/batch-digest-xxx.json
+
+npm run beezulbub:pack-generate -- --capability=dashboard_layout --from-latest --approve-devour
+npm run beezulbub:pack-generate -- --digest=beezulbub-reports/digest-xxx.json --approve-devour
+npm run beezulbub:pack-list
+```
+
+Pack generation must require explicit approval:
+
+```bash
+--approve-devour
+```
+
+Without approval, return:
+
+```text
+blocked_missing_approval
+```
+
+---
+
+# Environment Variables
+
+Add to generated `.env.example` if useful:
+
+```bash
+BEEZULBUB_ALLOW_PACK_GENERATE=false
+BEEZULBUB_PACK_OUTPUT_DIR=packs
+```
+
+Rules:
+
+* Pack plan can run without gate.
+* Pack generation requires either:
+
+  * CLI flag `--approve-devour`
+  * and `BEEZULBUB_ALLOW_PACK_GENERATE=true`
+* If gate is not set, print clear safe-block message.
+* Tests may mock/set the env locally.
+* Never require network.
+
+---
+
+# Files to Add
+
+Add runtime templates:
+
+```text
+src/beezulbub/pack-types.ts
+src/beezulbub/pack-plan.ts
+src/beezulbub/pack-generator.ts
+src/beezulbub/pack-registry.ts
+src/beezulbub/pack-safety.ts
+src/beezulbub/pack-report.ts
+```
+
+Add scripts:
+
+```text
+scripts/beezulbub-pack-plan.ts
+scripts/beezulbub-pack-generate.ts
+scripts/beezulbub-pack-list.ts
+```
+
+Add docs:
+
+```text
+docs/BEEZULBUB_PACKS.md
+docs/ADAPTIVE_PACK_SKELETONS.md
+docs/PACK_MANIFEST_CONTRACT.md
+```
+
+Add tests:
+
+```text
+tests/beezulbub-pack-plan.test.ts
+tests/beezulbub-pack-generator.test.ts
+tests/beezulbub-pack-registry.test.ts
+tests/beezulbub-pack-safety.test.ts
+```
+
+Factory-level:
+
+```text
+tests/phase11c.test.ts
+```
+
+---
+
+# Pack Output Structure
+
+Generated packs should live under:
+
+```text
+packs/<capability_slug>/
+```
+
+Example:
+
+```text
+packs/dashboard_layout/
+├── pack.manifest.json
+├── README.md
+├── adaptation-plan.md
+├── source-digest-summary.md
+├── rejected-poison.md
+├── implementation-notes.md
+├── components/
+│   └── README.md
+├── migrations/
+│   └── README.md
+├── runtime/
+│   └── README.md
+├── tests/
+│   └── pack.contract.test.ts
+├── smoke/
+│   └── smoke-plan.md
+└── TODO.generated.md
+```
+
+For non-UI capabilities, structure still exists but content adjusts.
+
+Example:
+
+```text
+packs/receipt_ocr/
+├── pack.manifest.json
+├── README.md
+├── adaptation-plan.md
+├── source-digest-summary.md
+├── rejected-poison.md
+├── schemas/
+├── runtime/
+├── tests/
+├── smoke/
+└── TODO.generated.md
+```
+
+---
+
+# Pack Manifest Contract
+
+Create `pack.manifest.json` like:
+
+```json
+{
+  "packName": "dashboard_layout",
+  "packVersion": "0.1.0",
+  "status": "skeleton",
+  "source": {
+    "digestId": "digest-...",
+    "repoName": "clean-dashboard",
+    "sourceUrl": null,
+    "verdict": "DEVOUR",
+    "scoreOverall": 7.2,
+    "license": "MIT"
+  },
+  "capabilities": [
+    "dashboard_layout",
+    "agent_status_card"
+  ],
+  "hartosCompatibility": {
+    "requiresSupabase": false,
+    "requiresTrigger": false,
+    "requiresCloudflare": false,
+    "requiresTelegram": false,
+    "requiresApprovalGate": true
+  },
+  "absorb": [
+    "layout shell pattern",
+    "card UI pattern"
+  ],
+  "reject": [
+    "foreign auth model",
+    "foreign database schema",
+    "foreign deployment assumptions"
+  ],
+  "requiredTests": [
+    "pack contract test",
+    "no secret report test",
+    "smoke plan exists"
+  ],
+  "createdAt": "ISO_TIMESTAMP"
+}
+```
+
+---
+
+# Verdict Rules
+
+Pack skeleton generation allowed only for:
+
+```text
+DEVOUR
+PARTIAL_DEVOUR
+```
+
+For:
+
+```text
+REFERENCE_ONLY
+REJECT_POISON
+REJECT_LICENSE
+REJECT_STALE
+REJECT_LOW_VALUE
+```
+
+Do not generate a pack by default.
+
+Instead return:
+
+```text
+blocked_bad_verdict
+```
+
+with explanation.
+
+Allow `REFERENCE_ONLY` only if explicit:
+
+```bash
+--reference-pack
+```
+
+Then status must be:
+
+```text
+reference_only
+```
+
+not implementation-ready.
+
+---
+
+# Safety Rules
+
+Generated pack must not contain:
+
+* real GitHub token
+* Supabase service role key
+* OpenAI key
+* Telegram bot token
+* Cloudflare API token
+* copied `.env`
+* raw third-party source code
+* package lock copied from external repo
+* third-party auth model as implementation
+* deployment script that bypasses HartOS gates
+
+Use the existing/no-secret scanner style.
+
+If any secret-like value appears in source digest/report:
+
+* redact it
+* record it in `rejected-poison.md`
+* do not include raw value
+
+---
+
+# Pack Plan Behavior
+
+`beezulbub:pack-plan` should:
+
+1. Locate latest digest or batch report unless explicit path supplied.
+2. Select candidate:
+
+   * highest overall score
+   * allowed verdict
+   * lowest poison
+   * license safe or acceptable
+3. Produce a markdown plan:
+
+   * pack name
+   * reason for pack
+   * capability target
+   * source repo
+   * score
+   * verdict
+   * absorb list
+   * reject list
+   * pack structure preview
+   * tests to generate
+   * risks
+   * next command
+
+Write:
+
+```text
+beezulbub-reports/pack-plan-YYYYMMDDTHHMMSSZ.md
+```
+
+No file generation under `packs/` during plan.
+
+---
+
+# Pack Generate Behavior
+
+`beezulbub:pack-generate` should:
+
+1. Require gate/approval.
+2. Read digest/batch/latest candidate.
+3. Validate verdict.
+4. Build capability slug.
+5. Refuse overwrite existing pack unless `--force`.
+6. Generate pack directory.
+7. Generate manifest/docs/stubs/tests/smoke plan.
+8. Run pack safety scan.
+9. Write generation report.
+
+Write:
+
+```text
+beezulbub-reports/pack-generate-YYYYMMDDTHHMMSSZ.md
+```
+
+If pack exists and no `--force`:
+
+```text
+blocked_existing_pack
+```
+
+---
+
+# Pack List Behavior
+
+`beezulbub:pack-list` should:
+
+1. Read `packs/*/pack.manifest.json`
+2. Show:
+
+   * pack name
+   * version
+   * status
+   * capabilities
+   * source verdict
+   * score
+   * created date
+3. If no packs exist, print clear empty state.
+
+No network. No mutations.
+
+---
+
+# Tests Required
+
+Generated repo tests must cover:
+
+1. Pack plan from clean digest
+2. Pack plan from batch chooses clean repo over risky repo
+3. Pack plan does not create `packs/`
+4. Pack generation blocks without approval flag/gate
+5. Pack generation allows DEVOUR with approval/gate
+6. Pack generation allows PARTIAL_DEVOUR with approval/gate
+7. Pack generation blocks REJECT_POISON
+8. Pack generation blocks REJECT_LICENSE
+9. Pack generation creates expected directory structure
+10. Pack manifest matches contract
+11. Pack generation refuses overwrite without `--force`
+12. Pack list shows generated packs
+13. Safety scan rejects secret-like values
+14. Generated pack contains no raw `.env`
+15. Generated pack contains no copied third-party source code
+16. Existing Phase 1–11B tests still pass
+
+Factory-level:
+
+* verify new runtime files are copied into generated repo
+* verify package scripts exist
+* verify docs exist
+* verify env template includes Phase 11C gates
+* no real network calls
+* no secrets in templates
+
+---
+
+# Validation
+
+Run in factory repo:
+
+```bash
+npm run typecheck
+npm run validate
+npm test
+```
+
+Then scaffold smoke:
+
+```bash
+npm run create-agent -- ../test-agent-v11c --config=tests/fixtures/agent-config.json --skills=agent-factory,verification-loop
+```
+
+Inside generated repo:
+
+```bash
+npm install
+npm run typecheck
+npm test
+npm run verify
+npm run smoke:local
+
+npm run beezulbub:scout -- --target=dashboard_layout
+npm run beezulbub:digest -- --repo=tests/fixtures/beezulbub/clean-dashboard
+npm run beezulbub:batch -- --repos=tests/fixtures/beezulbub/batch-repos.json --target=dashboard_layout
+npm run beezulbub:compare
+npm run beezulbub:pack-plan
+```
+
+Then test pack generation with explicit local env gate:
+
+PowerShell:
+
+```powershell
+$env:BEEZULBUB_ALLOW_PACK_GENERATE="true"
+npm run beezulbub:pack-generate -- --capability=dashboard_layout --from-latest --approve-devour
+npm run beezulbub:pack-list
+Remove-Item Env:BEEZULBUB_ALLOW_PACK_GENERATE
+```
+
+Expected:
+
+* no external network required
+* no third-party code copied
+* pack skeleton generated under `packs/dashboard_layout/`
+* manifest/docs/tests/smoke placeholders generated
+* no secrets printed
+* existing tests still pass
+
+Delete `../test-agent-v11c` after smoke.
+
+---
+
+# Do Not
+
+Do not:
+
+* build CTO Agent
+* build Orchestrator
+* build Command Center
+* build Obsidian integration
+* build self-healing
+* implement full app generation
+* copy third-party code into packs
+* clone repos by default
+* call real GitHub APIs in tests
+* weaken Phase 1–11B behavior
+* bypass approval/gate for pack generation
+* overwrite packs without explicit `--force`
+
+---
+
+# Final Summary Required
+
+Report:
+
+1. Files changed
+2. Commands added
+3. Pack plan behavior
+4. Pack generation behavior
+5. Pack list behavior
+6. Pack manifest contract
+7. Safety rules implemented
+8. Tests added/updated
+9. Validation results
+10. Scaffold smoke result
+11. What works without internet
+12. What is still skeleton-only
+13. Remaining Phase 11D direction
+
+Phase 11C is complete only when:
+
+* Factory typecheck passes
+* Factory validate passes
+* Factory tests pass
+* Generated repo tests pass
+* `beezulbub:pack-plan` works
+* `beezulbub:pack-generate` blocks without approval/gate
+* approved pack generation creates a safe skeleton
+* `beezulbub:pack-list` works
+* no third-party code is copied
+* no secrets are generated or printed
