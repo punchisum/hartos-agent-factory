@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test dist/tests/runtime.test.js dist/tests/telegram-router.test.js dist/tests/action-tokens.test.js dist/tests/debug-events.test.js dist/tests/provider-status.test.js dist/tests/env.test.js dist/tests/telegram-sender.test.js dist/tests/supabase-live-client.test.js dist/tests/live-smoke-script.test.js dist/tests/migration-runner.test.js dist/tests/deployment-readiness.test.js dist/tests/release-report.test.js dist/tests/promotion-workflow.test.js dist/tests/rollback-plan.test.js dist/tests/provisioning-plan.test.js dist/tests/provisioning-gates.test.js dist/tests/provisioning-engine.test.js dist/tests/provisioning-ledger.test.js dist/tests/provisioning-report.test.js dist/tests/provider-adapters.test.js dist/tests/github-adapter.test.js dist/tests/openai-adapter.test.js dist/tests/cloudflare-adapter.test.js dist/tests/telegram-adapter.test.js dist/tests/supabase-adapter.test.js dist/tests/trigger-adapter.test.js dist/tests/staging-launch.test.js dist/tests/launch-orchestrator.test.js dist/tests/launch-report.test.js dist/tests/launch-readiness.test.js dist/tests/production-promotion.test.js dist/tests/production-readiness.test.js dist/tests/production-launch.test.js dist/tests/release-compare.test.js dist/tests/observability-check.test.js dist/tests/rollback-execution.test.js dist/tests/bootstrap-check.test.js dist/tests/bootstrap-plan.test.js dist/tests/bootstrap-engine.test.js dist/tests/bootstrap-report.test.js dist/tests/secret-destinations.test.js",
+    "test": "npm run build && node --test dist/tests/runtime.test.js dist/tests/telegram-router.test.js dist/tests/action-tokens.test.js dist/tests/debug-events.test.js dist/tests/provider-status.test.js dist/tests/env.test.js dist/tests/telegram-sender.test.js dist/tests/supabase-live-client.test.js dist/tests/live-smoke-script.test.js dist/tests/migration-runner.test.js dist/tests/deployment-readiness.test.js dist/tests/release-report.test.js dist/tests/promotion-workflow.test.js dist/tests/rollback-plan.test.js dist/tests/provisioning-plan.test.js dist/tests/provisioning-gates.test.js dist/tests/provisioning-engine.test.js dist/tests/provisioning-ledger.test.js dist/tests/provisioning-report.test.js dist/tests/provider-adapters.test.js dist/tests/github-adapter.test.js dist/tests/openai-adapter.test.js dist/tests/cloudflare-adapter.test.js dist/tests/telegram-adapter.test.js dist/tests/supabase-adapter.test.js dist/tests/trigger-adapter.test.js dist/tests/staging-launch.test.js dist/tests/launch-orchestrator.test.js dist/tests/launch-report.test.js dist/tests/launch-readiness.test.js dist/tests/production-promotion.test.js dist/tests/production-readiness.test.js dist/tests/production-launch.test.js dist/tests/release-compare.test.js dist/tests/observability-check.test.js dist/tests/rollback-execution.test.js dist/tests/bootstrap-check.test.js dist/tests/bootstrap-plan.test.js dist/tests/bootstrap-engine.test.js dist/tests/bootstrap-report.test.js dist/tests/secret-destinations.test.js dist/tests/beezulbub-scout.test.js dist/tests/beezulbub-digest.test.js dist/tests/beezulbub-score.test.js dist/tests/beezulbub-poison-filter.test.js dist/tests/beezulbub-report.test.js dist/tests/beezulbub-live-scout.test.js dist/tests/beezulbub-batch.test.js dist/tests/beezulbub-compare.test.js dist/tests/beezulbub-manual-clone.test.js",
     "check-env": "node dist/scripts/check-env.js",
     "check:env": "npm run build && node dist/scripts/check-env.js",
     "smoke:local": "npm run build && node dist/scripts/smoke-local.js",
@@ -45,7 +45,13 @@
     "bootstrap:check": "npm run build && node dist/scripts/bootstrap-check.js",
     "bootstrap:plan": "npm run build && node dist/scripts/bootstrap-plan.js",
     "bootstrap:auto": "npm run build && node dist/scripts/bootstrap-auto.js",
-    "bootstrap:verify": "npm run build && node dist/scripts/bootstrap-verify.js"
+    "bootstrap:verify": "npm run build && node dist/scripts/bootstrap-verify.js",
+    "beezulbub:scout": "npm run build && node dist/scripts/beezulbub-scout.js",
+    "beezulbub:digest": "npm run build && node dist/scripts/beezulbub-digest.js",
+    "beezulbub:score": "npm run build && node dist/scripts/beezulbub-score.js",
+    "beezulbub:report": "npm run build && node dist/scripts/beezulbub-report.js",
+    "beezulbub:batch": "npm run build && node dist/scripts/beezulbub-batch.js",
+    "beezulbub:compare": "npm run build && node dist/scripts/beezulbub-compare.js"
   },
   "devDependencies": {
     "@types/node": "^20.12.12",

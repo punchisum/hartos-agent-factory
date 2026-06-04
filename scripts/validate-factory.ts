@@ -237,6 +237,49 @@ const requiredRuntimeTemplates = [
   "docs/CREDENTIAL_AUTOMATION.md",
   "docs/SECRET_DESTINATIONS.md",
   "docs/PHASE10_BOOTSTRAP.md",
+  // Phase 11A: Beezulbub capability absorption engine
+  "src/beezulbub/types.ts",
+  "src/beezulbub/scout.ts",
+  "src/beezulbub/digest.ts",
+  "src/beezulbub/score.ts",
+  "src/beezulbub/poison-filter.ts",
+  "src/beezulbub/license-check.ts",
+  "src/beezulbub/capability-extractor.ts",
+  "src/beezulbub/adaptation-plan.ts",
+  "src/beezulbub/report.ts",
+  "src/beezulbub/registry.ts",
+  "scripts/beezulbub-scout.ts",
+  "scripts/beezulbub-digest.ts",
+  "scripts/beezulbub-score.ts",
+  "scripts/beezulbub-report.ts",
+  "tests/beezulbub-scout.test.ts",
+  "tests/beezulbub-digest.test.ts",
+  "tests/beezulbub-score.test.ts",
+  "tests/beezulbub-poison-filter.test.ts",
+  "tests/beezulbub-report.test.ts",
+  "tests/fixtures/beezulbub/clean-dashboard/package.json",
+  "tests/fixtures/beezulbub/risky-repo/package.json",
+  "tests/fixtures/beezulbub/candidates.json",
+  "docs/BEEZULBUB.md",
+  "docs/OPEN_SOURCE_CANNIBALISATION.md",
+  "docs/CAPABILITY_SCORING.md",
+  "docs/POISON_FILTER.md",
+  // Phase 11B: Beezulbub live scout + batch
+  "src/beezulbub/github-search.ts",
+  "src/beezulbub/batch-digest.ts",
+  "src/beezulbub/candidate-compare.ts",
+  "src/beezulbub/live-scout.ts",
+  "src/beezulbub/manual-clone.ts",
+  "scripts/beezulbub-batch.ts",
+  "scripts/beezulbub-compare.ts",
+  "tests/beezulbub-live-scout.test.ts",
+  "tests/beezulbub-batch.test.ts",
+  "tests/beezulbub-compare.test.ts",
+  "tests/beezulbub-manual-clone.test.ts",
+  "tests/fixtures/beezulbub/batch-repos.json",
+  "docs/BEEZULBUB_LIVE_SCOUT.md",
+  "docs/BEEZULBUB_BATCH_DIGEST.md",
+  "docs/BEEZULBUB_GITHUB_SEARCH.md",
 ];
 
 interface ContentCheck {
@@ -605,6 +648,58 @@ const requiredContentChecks: ContentCheck[] = [
     required: ["ALLOW_BOOTSTRAP_PROVISION=false", "CONFIRM_BOOTSTRAP_PROVISION=false", "ALLOW_LAUNCH_NOTIFICATIONS=false"],
     description: ".env.example must include Phase 10 bootstrap gates set to false",
   },
+  // Phase 11A content checks
+  {
+    file: "templates/runtime/src/beezulbub/types.ts",
+    required: ["BeezulbubVerdict", "BeezulbubScore", "RepoDigest", "PoisonFlag", "ExtractableCapability", "DEVOUR", "REJECT_LICENSE"],
+    description: "Beezulbub types must define all verdicts, score shape, and digest structure",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/poison-filter.ts",
+    required: ["checkFilePaths", "checkCodeContent", "committed_env", "hardcoded_password", "critical"],
+    description: "Poison filter must detect .env committed, hardcoded creds, and classify severity",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/license-check.ts",
+    required: ["checkLicense", "SAFE_LICENSES", "RISKY_LICENSES", "canDevour", "AGPL"],
+    description: "License check must classify MIT/Apache as safe and GPL/AGPL as risky",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/report.ts",
+    required: ["formatDigestReport", "writeDigestReport", "assertNoSecretsInBeezulbubReport"],
+    description: "Beezulbub report must include secret safety check",
+  },
+  {
+    file: "templates/runtime/scripts/beezulbub-digest.ts",
+    required: ["manual_required", "http", "clone", "__AGENT_NAME__"],
+    description: "beezulbub:digest must return manual_required for URLs and document clone step",
+  },
+  // Phase 11B content checks
+  {
+    file: "templates/runtime/src/beezulbub/github-search.ts",
+    required: ["searchGitHub", "BEEZULBUB_ALLOW_NETWORK", "Authorization", "NEVER"],
+    description: "GitHub search must require network gate and never log the Authorization header",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/manual-clone.ts",
+    required: ["isGitUrl", "generateCloneCommand", "external-repos", "BEEZULBUB_ALLOW_CLONE"],
+    description: "Manual clone must detect git URLs and generate safe clone commands",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/batch-digest.ts",
+    required: ["runBatchDigest", "loadBatchConfig", "formatBatchReport", "ranking", "topCandidate"],
+    description: "Batch digest must process multiple repos and produce ranking",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/candidate-compare.ts",
+    required: ["compareFromReports", "formatComparisonReport", "topCandidate", "cleanestLicense"],
+    description: "Compare must read reports and identify best candidates by multiple dimensions",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["BEEZULBUB_ALLOW_NETWORK=false", "BEEZULBUB_ALLOW_CLONE=false", "BEEZULBUB_MAX_CANDIDATES="],
+    description: ".env.example must include Phase 11B Beezulbub network/clone gates",
+  },
 ];
 
 const stateMachineFinalStateCheck = "final state proof";
@@ -718,7 +813,7 @@ async function main() {
   console.log(`Skills: ${requiredSkills.length}`);
   console.log(`Templates: ${requiredTemplates.length} (v1 + Phase 1)`);
   console.log(`State machines: ${requiredStateMachines.length}`);
-  console.log(`Runtime templates: ${requiredRuntimeTemplates.length} (Phase 3–10)`);
+  console.log(`Runtime templates: ${requiredRuntimeTemplates.length} (Phase 3–11B)`);
   console.log(`Content checks: ${requiredContentChecks.length}`);
 }
 

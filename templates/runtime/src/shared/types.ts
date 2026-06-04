@@ -83,6 +83,11 @@ export interface Env {
   CONFIRM_BOOTSTRAP_PROVISION?: string;
   // ALLOW_CLOUDFLARE_SECRET_UPLOAD already defined in Phase 7B above
   ALLOW_LAUNCH_NOTIFICATIONS?: string;
+  // Phase 11B: Beezulbub live scout
+  BEEZULBUB_LIVE_SEARCH?: string;
+  BEEZULBUB_MAX_CANDIDATES?: string;
+  BEEZULBUB_ALLOW_NETWORK?: string;
+  BEEZULBUB_ALLOW_CLONE?: string;
 }
 
 export interface GeneratedCommand {

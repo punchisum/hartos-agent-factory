@@ -7,7 +7,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "validate": "node --experimental-strip-types scripts/validate-factory.ts",
-    "test": "npm run build && node --test dist/tests/phase1.test.js dist/tests/phase2.test.js dist/tests/phase3.test.js dist/tests/phase4.test.js dist/tests/phase5.test.js dist/tests/phase6.test.js dist/tests/phase7.test.js dist/tests/phase7b.test.js dist/tests/phase7c.test.js dist/tests/phase7d.test.js dist/tests/phase7e.test.js dist/tests/phase8.test.js dist/tests/phase9.test.js dist/tests/phase10.test.js",
+    "test": "npm run build && node --test dist/tests/phase1.test.js dist/tests/phase2.test.js dist/tests/phase3.test.js dist/tests/phase4.test.js dist/tests/phase5.test.js dist/tests/phase6.test.js dist/tests/phase7.test.js dist/tests/phase7b.test.js dist/tests/phase7c.test.js dist/tests/phase7d.test.js dist/tests/phase7e.test.js dist/tests/phase8.test.js dist/tests/phase9.test.js dist/tests/phase10.test.js dist/tests/phase11a.test.js dist/tests/phase11b.test.js",
     "setup-credentials": "node --experimental-strip-types scripts/setup-credentials.ts",
     "create-agent": "npm run build && node dist/scripts/create-agent-project.js",
     "sync-skills": "node --experimental-strip-types scripts/sync-skills-to-project.ts"
