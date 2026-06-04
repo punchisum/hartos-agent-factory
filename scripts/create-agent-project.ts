@@ -278,6 +278,14 @@ async function renderRuntimeTemplates(target: string, config: AgentConfig): Prom
       await cp(src, path.join(target, example), { force: true });
     }
   }
+
+  // Phase 11J: Cloudflare hosted-cockpit local dev vars example (no secrets).
+  const devVarsSrc = path.join(runtimeRoot, ".dev.vars.example");
+  if (existsSync(devVarsSrc)) {
+    let body = await readFile(devVarsSrc, "utf8");
+    body = body.replaceAll("__AGENT_NAME__", config.name);
+    await writeFile(path.join(target, ".dev.vars.example"), body, "utf8");
+  }
 }
 
 /** Check if a directory is non-empty */
@@ -408,6 +416,9 @@ export async function scaffold(
       "llm-reports/",
       "agent-integration-reports/",
       "read-model-reports/",
+      "cloudflare-cockpit-reports/",
+      ".wrangler/",
+      ".dev.vars",
     ].join("\n") + "\n",
     "utf8"
   );

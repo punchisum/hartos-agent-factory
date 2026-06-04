@@ -452,6 +452,29 @@ const requiredRuntimeTemplates = [
   "docs/READ_MODEL_INTEGRATION.md",
   "docs/SUPABASE_READ_ONLY_BOUNDARY.md",
   "docs/HARTOS_PHASE_11I_HANDOVER.md",
+  // Phase 11J: Cloudflare hosted read-only cockpit + Factory deployment bridge
+  "src/runtime/cloudflare-cockpit-types.ts",
+  "src/runtime/cloudflare-cockpit-worker.ts",
+  "src/runtime/cloudflare-env.ts",
+  "src/runtime/cloudflare-response.ts",
+  "src/runtime/cloudflare-security.ts",
+  "src/runtime/cloudflare-deploy-bridge.ts",
+  "scripts/cockpit-cloudflare-check.ts",
+  "scripts/cockpit-cloudflare-dry-run.ts",
+  "scripts/cockpit-cloudflare-deploy-plan.ts",
+  "scripts/cockpit-cloudflare-deploy.ts",
+  "tests/cloudflare-cockpit-worker.test.ts",
+  "tests/cloudflare-cockpit-security.test.ts",
+  "tests/cloudflare-cockpit-routes.test.ts",
+  "tests/cloudflare-cockpit-env.test.ts",
+  "tests/cloudflare-cockpit-deploy-bridge.test.ts",
+  "tests/cloudflare-cockpit-reports.test.ts",
+  ".dev.vars.example",
+  "docs/CLOUDFLARE_HOSTED_COCKPIT.md",
+  "docs/CLOUDFLARE_COCKPIT_SECURITY.md",
+  "docs/CLOUDFLARE_ACCESS_SETUP.md",
+  "docs/CLOUDFLARE_FACTORY_DEPLOYMENT_BRIDGE.md",
+  "docs/HARTOS_PHASE_11J_HANDOVER.md",
 ];
 
 interface ContentCheck {
@@ -1180,6 +1203,57 @@ const requiredContentChecks: ContentCheck[] = [
     file: "templates/runtime/generated-package.json.template",
     required: ["llm:status", "llm:test", "agents:status", "read-models:status", "llm-gateway.test.js", "supabase-read-client.test.js"],
     description: "Generated package.json must wire Phase 11I scripts and test files",
+  },
+  // Phase 11J content checks — Cloudflare hosted cockpit + Factory deploy bridge
+  {
+    file: "templates/runtime/src/runtime/cloudflare-cockpit-worker.ts",
+    required: ["handleCockpitRequest", "GET /health", "POST /api/orchestrator/message", "THIN adapter", "read-only"],
+    description: "Hosted cockpit Worker must be a thin, read-only adapter exposing the safe routes",
+  },
+  {
+    file: "templates/runtime/src/runtime/cloudflare-security.ts",
+    required: ["ACTION_EXECUTION", "MUTATION_ENDPOINTS", "ALLOWED_METHODS", "Cloudflare Access", "default-denied"],
+    description: "Hosted cockpit security must disable actions, expose no mutation endpoints, and recommend Cloudflare Access",
+  },
+  {
+    file: "templates/runtime/src/runtime/cloudflare-env.ts",
+    required: ["summarizeEnvPresence", "PRESENCE", "NEVER"],
+    description: "Hosted cockpit env handling must report presence only and never expose values",
+  },
+  {
+    file: "templates/runtime/src/runtime/cloudflare-deploy-bridge.ts",
+    required: ["checkAutoProvisionGate", "blocked_missing_gate", "ALLOW_CLOUDFLARE_COCKPIT_DEPLOY", "CONFIRM_CLOUDFLARE_DEPLOY", "Factory"],
+    description: "Deploy bridge must reuse the Factory auto-provision gate and block by default",
+  },
+  {
+    file: "templates/runtime/.dev.vars.example",
+    required: ["ALLOW_CLOUDFLARE_COCKPIT_DEPLOY", "CONFIRM_CLOUDFLARE_DEPLOY", "GITIGNORED"],
+    description: ".dev.vars.example must carry the cockpit deploy gates and a gitignore note (no secrets)",
+  },
+  {
+    file: "templates/runtime/docs/CLOUDFLARE_HOSTED_COCKPIT.md",
+    required: ["read-only", "Cloudflare Access", "Factory", "blocked by default", "Local cockpit remains"],
+    description: "Hosted cockpit doc must state read-only, Cloudflare Access, Factory gates, blocked-by-default, local cockpit preserved",
+  },
+  {
+    file: "templates/runtime/docs/CLOUDFLARE_COCKPIT_SECURITY.md",
+    required: ["server-side", "No action execution", "No secrets are exposed to frontend", "No mutation"],
+    description: "Hosted cockpit security doc must state server-side secrets, no action execution, no frontend secrets",
+  },
+  {
+    file: "templates/runtime/docs/CLOUDFLARE_FACTORY_DEPLOYMENT_BRIDGE.md",
+    required: ["gated", "blocked_missing_gate", "Factory", "ALLOW_CLOUDFLARE_COCKPIT_DEPLOY"],
+    description: "Deployment bridge doc must document gated deploy via Factory patterns (not a separate path)",
+  },
+  {
+    file: "scripts/create-agent-project.ts",
+    required: ["cloudflare-cockpit-reports/", ".wrangler/", ".dev.vars"],
+    description: "Generated .gitignore must ignore cloudflare cockpit reports, .wrangler, and .dev.vars",
+  },
+  {
+    file: "templates/runtime/generated-package.json.template",
+    required: ["cockpit:cloudflare:check", "cockpit:cloudflare:dry-run", "cockpit:cloudflare:deploy-plan", "cockpit:cloudflare:deploy", "cloudflare-cockpit-worker.test.js"],
+    description: "Generated package.json must wire Phase 11J Cloudflare cockpit scripts and test files",
   },
 ];
 

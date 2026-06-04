@@ -12,3 +12,6 @@ read-models.local.json
 llm-reports/
 agent-integration-reports/
 read-model-reports/
+cloudflare-cockpit-reports/
+.wrangler/
+.dev.vars

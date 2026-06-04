@@ -97,6 +97,12 @@ export interface Env {
   BEEZULBUB_PROVENANCE_LEDGER_PATH?: string;
   // Phase 11E: pack implementation engine
   BEEZULBUB_ALLOW_PACK_IMPLEMENT?: string;
+  // Phase 11J: Cloudflare hosted cockpit (deploy gated, blocked by default)
+  CLOUDFLARE_PROJECT_NAME?: string;
+  CLOUDFLARE_COCKPIT_URL?: string;
+  CLOUDFLARE_COCKPIT_ALLOWED_ORIGIN?: string;
+  CONFIRM_CLOUDFLARE_DEPLOY?: string;
+  ALLOW_CLOUDFLARE_COCKPIT_DEPLOY?: string;
 }
 
 export interface GeneratedCommand {
