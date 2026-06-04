@@ -11,5 +11,6 @@ const cwd = process.cwd();
 const registryPath = process.env["BEEZULBUB_CAPABILITY_REGISTRY_PATH"]
   ?? path.join(cwd, "capabilities", "capability-registry.json");
 
-const registry = await loadRegistry(registryPath).catch(() => ({ capabilities: {}, version: 1 as const, lastUpdated: "" }));
+// loadRegistry never throws — handles missing/corrupt files internally
+const registry = await loadRegistry(registryPath);
 console.log(formatCapabilityList(registry));

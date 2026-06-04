@@ -63,6 +63,22 @@ describe("capability-registry", () => {
     assert.ok(typeof registry.updatedAt === "string");
   });
 
+  it("loadRegistry never throws — returns CapabilityRegistry with updatedAt, not lastUpdated", async () => {
+    // Regression: fallback must use updatedAt (not lastUpdated) to match CapabilityRegistry
+    const registry = await loadRegistry(path.join(tmpDir, "also-nonexistent.json"));
+    assert.ok("updatedAt" in registry, "registry must have updatedAt field");
+    assert.ok(!("lastUpdated" in registry), "registry must NOT have lastUpdated (wrong field name)");
+    assert.ok(!("version" in registry), "registry must NOT have version field");
+  });
+
+  it("loadRegistry returns valid CapabilityRegistry from corrupt file without throwing", async () => {
+    const corruptPath = path.join(tmpDir, "corrupt.json");
+    await (await import("node:fs/promises")).writeFile(corruptPath, "not valid json", "utf8");
+    const registry = await loadRegistry(corruptPath); // must not throw
+    assert.ok("updatedAt" in registry);
+    assert.deepEqual(registry.capabilities, {});
+  });
+
   it("registers capabilities when pack is generated", async () => {
     await registerPackGenerated(registryPath, MINIMAL_MANIFEST, path.join(tmpDir, "packs", "dashboard-layout"));
     const registry = await loadRegistry(registryPath);
