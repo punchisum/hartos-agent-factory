@@ -83,6 +83,77 @@ describe("cockpit renderer", () => {
   it("escapes HTML to avoid injection", () => {
     assert.equal(escapeHtml('<script>"x"&\'y\''), "&lt;script&gt;&quot;x&quot;&amp;&#39;y&#39;");
   });
+
+  it("shows the empty-state in the detail panel when there is no response", () => {
+    assert.ok(html.includes('id="latest-response-detail"'));
+    assert.ok(html.includes("No Orchestrator response yet"));
+  });
+
+  it("ships the live client-side detail updater (Part 0 fix)", () => {
+    assert.ok(serverHtml.includes("latest-response-detail"));
+    assert.ok(serverHtml.includes("function renderDetail"));
+    assert.ok(serverHtml.includes("detail.innerHTML = renderDetail(data)"));
+  });
+});
+
+const SAMPLE_RESPONSE = {
+  requestId: "req-123",
+  threadId: "thread-abc",
+  createdAt: "2026-06-04T00:00:00.000Z",
+  request: "Build me a tax specialist agent",
+  classification: {
+    classification: "new_agent_build",
+    domain: "finance",
+    riskLevel: "medium",
+    buildTarget: "specialist_agent",
+    recommendedSpecialist: "finance_agent",
+  },
+  strategyReview: "approve — fits the roadmap",
+  ctoReview: "buildable (missing: none)",
+  capabilityGaps: "3 usable, 1 planning-only, 2 missing",
+  buildPlanSummary: "4 phase(s); do-not-build: 1 item(s)",
+  handoverPath: "hartos-reports/handover-x.md",
+  reportPaths: ["hartos-reports/orchestrator-x.md", "cockpit-reports/thread-x.md"],
+  nextRecommendedCommand: "npm run beezulbub:capability-list",
+  blockedActions: ["execute_provider_mutation"],
+  approvalRequiredActions: ["promote_pack"],
+};
+
+describe("cockpit renderer — latest response detail (Part 0)", () => {
+  let html: string;
+
+  before(async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "cockpit-render-resp-"));
+    const state = await buildCockpitState({ cwd: dir });
+    const withResponse: CockpitState = {
+      ...state,
+      latestResponse: { ...SAMPLE_RESPONSE } as CockpitState["latestResponse"],
+    };
+    html = renderCockpitHtml(withResponse, { serverMode: true });
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("renders the structured detail when a response exists", () => {
+    assert.ok(html.includes("Build me a tax specialist agent"));
+    assert.ok(html.includes("new_agent_build"));
+    assert.ok(html.includes("finance"));
+    assert.ok(html.includes("approve — fits the roadmap"));
+    assert.ok(html.includes("buildable (missing: none)"));
+    assert.ok(html.includes("3 usable, 1 planning-only, 2 missing"));
+    assert.ok(html.includes("npm run beezulbub:capability-list"));
+    assert.ok(html.includes("hartos-reports/handover-x.md"));
+    assert.ok(html.includes("execute_provider_mutation"));
+    assert.ok(html.includes("promote_pack"));
+    assert.ok(html.includes("thread-abc"));
+    assert.ok(html.includes("req-123"));
+  });
+
+  it("does NOT show the empty-state when a response exists", () => {
+    const detailStart = html.indexOf('id="latest-response-detail"');
+    assert.ok(detailStart >= 0);
+    const detailSection = html.slice(detailStart, detailStart + 2000);
+    assert.ok(!detailSection.includes("No Orchestrator response yet"));
+  });
 });
 
 function serverMode_enabled(serverHtml: string): boolean {

@@ -269,6 +269,15 @@ async function renderRuntimeTemplates(target: string, config: AgentConfig): Prom
     wrangler = wrangler.replaceAll(placeholder, value);
   }
   await writeFile(path.join(target, "wrangler.toml.example"), wrangler, "utf8");
+
+  // Phase 11I: read-only integration example configs (safe, no secrets). The
+  // matching *.local.json files are gitignored and never generated.
+  for (const example of ["agent-integrations.example.json", "read-models.example.json"]) {
+    const src = path.join(runtimeRoot, example);
+    if (existsSync(src)) {
+      await cp(src, path.join(target, example), { force: true });
+    }
+  }
 }
 
 /** Check if a directory is non-empty */
@@ -394,6 +403,11 @@ export async function scaffold(
       "*.log",
       "wrangler.toml",
       ".migration-ledger.json",
+      "agent-integrations.local.json",
+      "read-models.local.json",
+      "llm-reports/",
+      "agent-integration-reports/",
+      "read-model-reports/",
     ].join("\n") + "\n",
     "utf8"
   );

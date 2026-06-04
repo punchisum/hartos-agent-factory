@@ -24,6 +24,8 @@ import type {
   ReadStatus,
   RiskLevel,
 } from "../command-center/command-center-types.js";
+import type { AgentIntegrationSummary } from "../agents/agent-types.js";
+import type { ReadModelRegistrySummary } from "../read-models/read-model-types.js";
 
 export type CockpitMode = "local";
 
@@ -58,6 +60,10 @@ export interface CockpitOrchestratorResponse {
   nextRecommendedCommand: string;
   blockedActions: ActionId[];
   approvalRequiredActions: ActionId[];
+  /** Optional LLM contextualization (Phase 11I). Null/absent when deterministic. */
+  llmSummary?: string | null;
+  llmProvider?: string | null;
+  llmMode?: string | null;
 }
 
 // ─── Card views (contract + read model merged for rendering) ────────────────
@@ -156,6 +162,10 @@ export interface CockpitState {
   forbiddenActions: ActionId[];
   reports: CockpitReportRef[];
   latestResponse: CockpitOrchestratorResponse | null;
+  /** Phase 11I — read-only real agent integration (degrades to unconfigured). */
+  agentIntegration?: AgentIntegrationSummary;
+  /** Phase 11I — read-only real data integration (disabled by default). */
+  readModels?: ReadModelRegistrySummary;
 }
 
 // ─── Request validation ─────────────────────────────────────────────────────

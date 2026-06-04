@@ -68,21 +68,83 @@ function renderCard(card: CockpitCardView): string {
     </article>`;
 }
 
-function renderResponse(r: CockpitOrchestratorResponse | null): string {
-  if (!r) return '<p class="muted">No Orchestrator response yet. Use Ask HartOS to send a request.</p>';
+/** Empty-state markup, shown only when there is genuinely no response. */
+export const RESPONSE_EMPTY_STATE =
+  '<p class="muted">No Orchestrator response yet. Use Ask HartOS to send a request.</p>';
+
+function list(items: readonly string[], emptyLabel: string): string {
+  if (items.length === 0) return `<span class="muted">${escapeHtml(emptyLabel)}</span>`;
+  return items.map((i) => `<code>${escapeHtml(i)}</code>`).join(" ");
+}
+
+/**
+ * Full structured detail for the latest Orchestrator response. This is the
+ * server-side counterpart of the client-side `renderDetail` in CLIENT_JS — keep
+ * the two in sync so a live update matches a fresh page load.
+ */
+function renderResponseDetail(r: CockpitOrchestratorResponse | null): string {
+  if (!r) return RESPONSE_EMPTY_STATE;
   return `
     <div class="resp">
       <p><strong>Request:</strong> ${escapeHtml(r.request)}</p>
-      <ul>
-        <li>Classification: <strong>${escapeHtml(r.classification.classification)}</strong> (domain: ${escapeHtml(r.classification.domain)}, risk: ${escapeHtml(r.classification.riskLevel)})</li>
+      <ul class="lst">
+        <li>Classification: <strong>${escapeHtml(r.classification.classification)}</strong></li>
+        <li>Domain: ${escapeHtml(r.classification.domain)}</li>
+        <li>Risk level: ${escapeHtml(r.classification.riskLevel)}</li>
+        <li>Build target: ${escapeHtml(r.classification.buildTarget)}</li>
         <li>Specialist: ${escapeHtml(r.classification.recommendedSpecialist)}</li>
-        <li>Strategy: ${escapeHtml(r.strategyReview ?? "n/a")}</li>
-        <li>CTO: ${escapeHtml(r.ctoReview ?? "n/a")}</li>
+        <li>Strategy verdict: ${escapeHtml(r.strategyReview ?? "n/a")}</li>
+        <li>CTO summary: ${escapeHtml(r.ctoReview ?? "n/a")}</li>
         <li>Capability gaps: ${escapeHtml(r.capabilityGaps)}</li>
         <li>Build plan: ${escapeHtml(r.buildPlanSummary)}</li>
+        ${r.llmSummary ? `<li>LLM summary: ${escapeHtml(r.llmSummary)} <em>(${escapeHtml(r.llmProvider ?? "deterministic")}/${escapeHtml(r.llmMode ?? "fallback")})</em></li>` : ""}
         <li>Next command: <code>${escapeHtml(r.nextRecommendedCommand)}</code></li>
+        <li>Handover: ${r.handoverPath ? `<code>${escapeHtml(r.handoverPath)}</code>` : '<span class="muted">none</span>'}</li>
+        <li>Report paths: ${list(r.reportPaths, "none")}</li>
+        <li>Blocked actions: ${list(r.blockedActions, "none")}</li>
+        <li>Approval-required actions: ${list(r.approvalRequiredActions, "none")}</li>
+        <li>Thread id: <code>${escapeHtml(r.threadId)}</code></li>
+        <li>Request id: <code>${escapeHtml(r.requestId)}</code></li>
+        <li>Created: ${escapeHtml(r.createdAt)}</li>
       </ul>
     </div>`;
+}
+
+function renderRealAgents(state: CockpitState): string {
+  const ai = state.agentIntegration;
+  if (!ai) return "";
+  if (!ai.configPresent) {
+    return `<section id="real-agents"><h2>Real Agents</h2><p class="muted">Unconfigured — copy <code>agent-integrations.example.json</code> to <code>agent-integrations.local.json</code> to surface read-only Ops/Fitness status.</p></section>`;
+  }
+  const agents = ai.agents
+    .map((a) => {
+      const cards = a.cards
+        .map((c) => `<li><strong>${escapeHtml(String(c.metrics["card"] ?? a.agentName))}</strong>: ${escapeHtml(c.summary)}</li>`)
+        .join("\n");
+      return `<article class="card"><header><h3>${escapeHtml(a.agentName)}</h3><code>${escapeHtml(a.agentType)}</code></header>
+        <ul class="meta"><li>status: <strong class="status-${escapeHtml(a.status)}">${escapeHtml(a.status)}</strong></li></ul>
+        <ul class="lst">${cards}</ul></article>`;
+    })
+    .join("\n");
+  return `<section id="real-agents"><h2>Real Agents</h2>
+    <p class="muted">Read-only. ${ai.configuredAgents} configured, ${ai.detectedAgents} detected. No Ops/Fitness internals are called.</p>
+    <div class="cards">${agents || '<span class="muted">none</span>'}</div></section>`;
+}
+
+function renderRealData(state: CockpitState): string {
+  const rm = state.readModels;
+  if (!rm) return "";
+  if (!rm.configPresent) {
+    return `<section id="real-data"><h2>Real Data</h2><p class="muted">Unconfigured — copy <code>read-models.example.json</code> to <code>read-models.local.json</code>. Read models are read-only and disabled by default.</p></section>`;
+  }
+  const items = rm.summaries
+    .map((s) => `<article class="card"><header><h3>${escapeHtml(s.id)}</h3><code>${escapeHtml(s.type)}</code></header>
+      <ul class="meta"><li>status: <strong class="status-${escapeHtml(s.status)}">${escapeHtml(s.status)}</strong></li></ul>
+      <ul class="lst">${s.lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("\n")}</ul></article>`)
+    .join("\n");
+  return `<section id="real-data"><h2>Real Data</h2>
+    <p class="muted">Read-only Supabase boundary. ${rm.configuredReadModels} configured, ${rm.enabledReadModels} enabled. No mutation methods exist.</p>
+    <div class="cards">${items || '<span class="muted">none</span>'}</div></section>`;
 }
 
 const STYLE = `
@@ -125,12 +187,51 @@ const STYLE = `
   ul.lst{padding-left:18px;font-size:12px}
 `;
 
+// Client-side mirror of renderResponseDetail. A live Ask HartOS update must
+// produce the same structured detail as a fresh page load — so the detail panel
+// never gets stuck on the empty-state once a response exists.
 const CLIENT_JS = `
   (function(){
     var form = document.getElementById('ask-form');
     if(!form) return;
-    var out = document.getElementById('ask-response');
+    var detail = document.getElementById('latest-response-detail');
     var statusEl = document.getElementById('ask-status');
+    function esc(v){
+      return String(v == null ? '' : v)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    function codeList(items, empty){
+      if(!items || !items.length) return '<span class="muted">' + esc(empty) + '</span>';
+      return items.map(function(i){ return '<code>' + esc(i) + '</code>'; }).join(' ');
+    }
+    function renderDetail(r){
+      if(!r) return '<p class="muted">No Orchestrator response yet. Use Ask HartOS to send a request.</p>';
+      var c = r.classification || {};
+      var llm = r.llmSummary ? '<li>LLM summary: ' + esc(r.llmSummary) + ' <em>(' + esc(r.llmProvider || 'deterministic') + '/' + esc(r.llmMode || 'fallback') + ')</em></li>' : '';
+      return '<div class="resp">'
+        + '<p><strong>Request:</strong> ' + esc(r.request) + '</p>'
+        + '<ul class="lst">'
+        + '<li>Classification: <strong>' + esc(c.classification) + '</strong></li>'
+        + '<li>Domain: ' + esc(c.domain) + '</li>'
+        + '<li>Risk level: ' + esc(c.riskLevel) + '</li>'
+        + '<li>Build target: ' + esc(c.buildTarget) + '</li>'
+        + '<li>Specialist: ' + esc(c.recommendedSpecialist) + '</li>'
+        + '<li>Strategy verdict: ' + esc(r.strategyReview == null ? 'n/a' : r.strategyReview) + '</li>'
+        + '<li>CTO summary: ' + esc(r.ctoReview == null ? 'n/a' : r.ctoReview) + '</li>'
+        + '<li>Capability gaps: ' + esc(r.capabilityGaps) + '</li>'
+        + '<li>Build plan: ' + esc(r.buildPlanSummary) + '</li>'
+        + llm
+        + '<li>Next command: <code>' + esc(r.nextRecommendedCommand) + '</code></li>'
+        + '<li>Handover: ' + (r.handoverPath ? '<code>' + esc(r.handoverPath) + '</code>' : '<span class="muted">none</span>') + '</li>'
+        + '<li>Report paths: ' + codeList(r.reportPaths, 'none') + '</li>'
+        + '<li>Blocked actions: ' + codeList(r.blockedActions, 'none') + '</li>'
+        + '<li>Approval-required actions: ' + codeList(r.approvalRequiredActions, 'none') + '</li>'
+        + '<li>Thread id: <code>' + esc(r.threadId) + '</code></li>'
+        + '<li>Request id: <code>' + esc(r.requestId) + '</code></li>'
+        + '<li>Created: ' + esc(r.createdAt) + '</li>'
+        + '</ul></div>';
+    }
     form.addEventListener('submit', async function(e){
       e.preventDefault();
       var req = document.getElementById('ask-input').value || '';
@@ -143,7 +244,7 @@ const CLIENT_JS = `
         var data = await res.json();
         if(!res.ok){ statusEl.textContent = 'Error: ' + (data && data.error ? data.error : res.status); return; }
         statusEl.textContent = 'Done. Classification: ' + data.classification.classification;
-        out.innerHTML = '<p><strong>' + data.classification.classification + '</strong> — next: <code>' + data.nextRecommendedCommand + '</code></p>';
+        if(detail) detail.innerHTML = renderDetail(data);
       }catch(err){ statusEl.textContent = 'Local error: ' + err; }
     });
   })();
@@ -203,6 +304,8 @@ export function renderCockpitHtml(state: CockpitState, options: RenderOptions = 
     <strong>Card groups</strong>
     ${nav}
     <hr/>
+    <a href="#real-agents">Real Agents</a>
+    <a href="#real-data">Real Data</a>
     <a href="#reports">Reports (${s.reportCount})</a>
     <a href="#visibility">Visibility</a>
   </nav>
@@ -218,6 +321,8 @@ export function renderCockpitHtml(state: CockpitState, options: RenderOptions = 
       <span>next: <code>${escapeHtml(s.nextRecommendedCommand)}</code></span>
     </div>
     ${groupsHtml}
+    ${renderRealAgents(state)}
+    ${renderRealData(state)}
     <section id="visibility">
       <h2>Action visibility</h2>
       <p>Forbidden (blocked):</p><div class="actions">${forbiddenHtml || "<span class='muted'>none</span>"}</div>
@@ -237,9 +342,8 @@ export function renderCockpitHtml(state: CockpitState, options: RenderOptions = 
       <button type="submit"${serverMode ? "" : " disabled"}>Send to Orchestrator</button>
     </form>
     <p id="ask-status" class="muted"></p>
-    <div id="ask-response">${renderResponse(state.latestResponse)}</div>
     <h2>Latest response detail</h2>
-    ${renderResponse(state.latestResponse)}
+    <div id="latest-response-detail">${renderResponseDetail(state.latestResponse)}</div>
   </aside>
 </div>
 <script>window.__COCKPIT_STATE__=${stateJson};</script>

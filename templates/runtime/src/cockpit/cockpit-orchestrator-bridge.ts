@@ -22,6 +22,7 @@ import type {
 import type { OrchestratorResult } from "../hartos/orchestrator-types.js";
 import { runOrchestrator, DEFAULT_REPORTS_DIR } from "../hartos/orchestrator.js";
 import { ACTION_STATES } from "../command-center/action-contract.js";
+import { LlmGateway } from "../llm/llm-gateway.js";
 import {
   validateRequest,
   createRequestId,
@@ -148,7 +149,29 @@ export async function askOrchestrator(
     nextRecommendedCommand: deriveNextCommand(result),
     blockedActions: actionsInState("forbidden"),
     approvalRequiredActions: actionsInState("approval_required"),
+    llmSummary: null,
+    llmProvider: null,
+    llmMode: null,
   };
+
+  // Optional LLM contextualization (Phase 11I). Goes through the governed
+  // gateway — deterministic fallback when no provider is configured. It only
+  // SUMMARIZES the deterministic facts; it never mutates or executes anything.
+  try {
+    const gateway = new LlmGateway({ cwd });
+    const llm = await gateway.classifyAndContextualize(request, {
+      classification: result.classification.classification,
+      domain: result.classification.domain,
+      riskLevel: result.classification.riskLevel,
+      recommendedSpecialist: result.classification.recommendedSpecialist,
+      capabilityGaps: response.capabilityGaps,
+    });
+    response.llmSummary = llm.output.summary;
+    response.llmProvider = llm.provider;
+    response.llmMode = llm.mode;
+  } catch {
+    // LLM is strictly optional; never let it break a local read-only run.
+  }
 
   if (shouldWrite) {
     const threadsDir = path.join(cwd, DEFAULT_COCKPIT_THREADS_DIR);

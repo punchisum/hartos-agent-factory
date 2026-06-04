@@ -18,6 +18,8 @@ import { CARD_GROUPS } from "../command-center/command-center-types.js";
 import { buildCommandCenterSnapshot } from "../command-center/command-center.js";
 import { ACTION_STATES } from "../command-center/action-contract.js";
 import { getApprovalCategory } from "../command-center/approval-contract.js";
+import { buildAgentIntegrationSummary } from "../agents/agent-read-model.js";
+import { buildReadModelRegistrySummary } from "../read-models/read-model-report.js";
 import type {
   CockpitActionView,
   CockpitCardGroupView,
@@ -147,6 +149,10 @@ export async function buildCockpitState(options: CockpitReadModelOptions = {}): 
 
   const reports = await listReports(cwd);
   const latestResponse = await loadLatestResponse(cwd);
+  // Phase 11I — read-only real integrations. Both degrade safely (unconfigured)
+  // and never call the network for disabled/unconfigured sources.
+  const agentIntegration = await buildAgentIntegrationSummary({ cwd });
+  const readModels = await buildReadModelRegistrySummary({ cwd });
 
   const readOnlyActions = actionsInState("read_only");
   const localReportActions = actionsInState("local_report_generation");
@@ -182,5 +188,7 @@ export async function buildCockpitState(options: CockpitReadModelOptions = {}): 
     forbiddenActions,
     reports,
     latestResponse,
+    agentIntegration,
+    readModels,
   };
 }
