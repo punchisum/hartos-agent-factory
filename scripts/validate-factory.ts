@@ -378,6 +378,27 @@ const requiredRuntimeTemplates = [
   "docs/COMMAND_CENTER_ACTION_CONTRACT.md",
   "docs/COMMAND_CENTER_COCKPIT_PLAN.md",
   "docs/HARTOS_PHASE_11G_HANDOVER.md",
+  // Phase 11H: Local Visible Cockpit
+  "src/cockpit/cockpit-types.ts",
+  "src/cockpit/cockpit-state.ts",
+  "src/cockpit/cockpit-read-model.ts",
+  "src/cockpit/cockpit-renderer.ts",
+  "src/cockpit/cockpit-server.ts",
+  "src/cockpit/cockpit-orchestrator-bridge.ts",
+  "src/cockpit/cockpit-report.ts",
+  "src/cockpit/cockpit.ts",
+  "scripts/cockpit-web.ts",
+  "scripts/cockpit-snapshot.ts",
+  "scripts/cockpit-ask.ts",
+  "tests/cockpit-read-model.test.ts",
+  "tests/cockpit-renderer.test.ts",
+  "tests/cockpit-server.test.ts",
+  "tests/cockpit-orchestrator-bridge.test.ts",
+  "tests/cockpit-report.test.ts",
+  "docs/LOCAL_VISIBLE_COCKPIT.md",
+  "docs/COCKPIT_ORCHESTRATOR_MESSAGE_BOX.md",
+  "docs/COCKPIT_SECURITY_BOUNDARIES.md",
+  "docs/HARTOS_PHASE_11H_HANDOVER.md",
 ];
 
 interface ContentCheck {
@@ -984,6 +1005,57 @@ const requiredContentChecks: ContentCheck[] = [
       "beezulbub-pack-implementation-engine.test.js",
     ],
     description: "Generated package.json must wire command-center scripts/tests and the 11F.1 11D/11E coverage patch",
+  },
+  // Phase 11H content checks — Local Visible Cockpit
+  {
+    file: "templates/runtime/src/cockpit/cockpit-types.ts",
+    required: ["CockpitMessageInput", "CockpitOrchestratorResponse", "CockpitState", "CockpitCardView", "CockpitActionView"],
+    description: "Cockpit types must define message/response/state/card/action shapes",
+  },
+  {
+    file: "templates/runtime/src/cockpit/cockpit-state.ts",
+    required: ["validateRequest", "looksLikeSecret", "MAX_REQUEST_LENGTH", "non-empty"],
+    description: "Cockpit must validate request input and reject secret-looking content",
+  },
+  {
+    file: "templates/runtime/src/cockpit/cockpit-server.ts",
+    required: ["/api/orchestrator/message", "/api/state", "/api/reports", "/api/threads", "routeRequest", "No provider"],
+    description: "Cockpit server must expose local routes incl. POST /api/orchestrator/message with no provider mutation",
+  },
+  {
+    file: "templates/runtime/src/cockpit/cockpit-renderer.ts",
+    required: ["Ask HartOS", "disabled", "FORBIDDEN", "never executes"],
+    description: "Cockpit renderer must include Ask HartOS and render dangerous actions as disabled/blocked",
+  },
+  {
+    file: "templates/runtime/src/cockpit/cockpit-orchestrator-bridge.ts",
+    required: ["validateRequest", "runOrchestrator", "no provider/Supabase/pack mutation", "writeThreadFile"],
+    description: "Cockpit bridge must validate input, call local Orchestrator, and write local threads",
+  },
+  {
+    file: "templates/runtime/src/cockpit/cockpit-report.ts",
+    required: ["assertNoSecretsInReport", "cockpit-reports", "cockpit-threads"],
+    description: "Cockpit report module must assert no secrets and use cockpit-reports/cockpit-threads",
+  },
+  {
+    file: "templates/runtime/docs/LOCAL_VISIBLE_COCKPIT.md",
+    required: ["Local Visible Cockpit", "Ask HartOS", "cockpit-reports"],
+    description: "Cockpit doc must describe the Local Visible Cockpit, Ask HartOS, and cockpit-reports",
+  },
+  {
+    file: "templates/runtime/docs/COCKPIT_SECURITY_BOUNDARIES.md",
+    required: ["No provider mutation", "No Supabase mutation", "No pack mutation", "disabled", "cockpit-threads"],
+    description: "Cockpit security doc must state no provider/Supabase/pack mutation and disabled dangerous actions",
+  },
+  {
+    file: "templates/runtime/docs/COCKPIT_ORCHESTRATOR_MESSAGE_BOX.md",
+    required: ["POST /api/orchestrator/message", "Ask HartOS"],
+    description: "Cockpit message-box doc must document the POST route and Ask HartOS",
+  },
+  {
+    file: "templates/runtime/generated-package.json.template",
+    required: ["cockpit:web", "cockpit:snapshot", "cockpit:ask", "cockpit-read-model.test.js", "cockpit-server.test.js"],
+    description: "Generated package.json must wire cockpit scripts and cockpit test files",
   },
 ];
 

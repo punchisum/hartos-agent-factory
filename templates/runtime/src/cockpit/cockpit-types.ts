@@ -1,0 +1,168 @@
+/**
+ * src/cockpit/cockpit-types.ts
+ *
+ * Types for the HartOS Local Visible Cockpit (Phase 11H).
+ *
+ * Architecture:
+ *   Orchestrator         = brain (decides)
+ *   Command Center contract = nervous system (defines what exists / is safe)
+ *   Cockpit              = visible control surface (renders + routes locally)
+ *
+ * The cockpit is LOCAL-ONLY. It renders the Command Center contract/read model,
+ * shows local reports, and routes an "Ask HartOS" message into the existing
+ * local Orchestrator. It NEVER mutates providers/Supabase/packs, NEVER deploys,
+ * NEVER calls the network, and NEVER executes a dangerous action — dangerous
+ * actions render as disabled/blocked only.
+ */
+
+import type {
+  ActionId,
+  ActionState,
+  ApprovalCategory,
+  CardGroup,
+  Confidence,
+  ReadStatus,
+  RiskLevel,
+} from "../command-center/command-center-types.js";
+
+export type CockpitMode = "local";
+
+// ─── Ask HartOS message contract ────────────────────────────────────────────
+
+export interface CockpitMessageInput {
+  request: string;
+  source: "cockpit";
+  createdAt: string;
+  mode: CockpitMode;
+  threadId?: string;
+}
+
+export interface CockpitOrchestratorResponse {
+  requestId: string;
+  threadId: string;
+  createdAt: string;
+  request: string;
+  classification: {
+    classification: string;
+    domain: string;
+    riskLevel: string;
+    buildTarget: string;
+    recommendedSpecialist: string;
+  };
+  strategyReview: string | null;
+  ctoReview: string | null;
+  capabilityGaps: string;
+  buildPlanSummary: string;
+  handoverPath: string | null;
+  reportPaths: string[];
+  nextRecommendedCommand: string;
+  blockedActions: ActionId[];
+  approvalRequiredActions: ActionId[];
+}
+
+// ─── Card views (contract + read model merged for rendering) ────────────────
+
+/** A single allowed action, annotated with its safety state for rendering. */
+export interface CockpitActionView {
+  action: ActionId;
+  state: ActionState;
+  approval: ApprovalCategory;
+  /** Phase 11H NEVER executes anything — always false. */
+  executable: boolean;
+  /** True when the action is forbidden/blocked outright. */
+  blocked: boolean;
+  /** True when the action would need a human/admin gate. */
+  requiresApproval: boolean;
+  label: string;
+}
+
+export interface CockpitCardView {
+  id: string;
+  group: CardGroup;
+  title: string;
+  description: string;
+  sourceType: string;
+  sourcePaths: string[];
+  riskLevel: RiskLevel;
+  status: ReadStatus;
+  confidence: Confidence;
+  presentSources: string[];
+  missingSources: string[];
+  summary: string;
+  safeRecommendation: string;
+  actions: CockpitActionView[];
+}
+
+export interface CockpitCardGroupView {
+  group: CardGroup;
+  title: string;
+  cards: CockpitCardView[];
+}
+
+// ─── Reports ─────────────────────────────────────────────────────────────────
+
+export interface CockpitReportRef {
+  dir: string;
+  file: string;
+  /** Relative path from the agent root, e.g. "hartos-reports/orchestrator-...md". */
+  relativePath: string;
+}
+
+// ─── Thread (persisted Ask HartOS exchanges) ────────────────────────────────
+
+export interface CockpitThreadEntry {
+  requestId: string;
+  request: string;
+  createdAt: string;
+  response: CockpitOrchestratorResponse;
+}
+
+export interface CockpitThread {
+  threadId: string;
+  createdAt: string;
+  updatedAt: string;
+  entries: CockpitThreadEntry[];
+}
+
+// ─── Full cockpit state (the render model) ──────────────────────────────────
+
+export interface CockpitSystemSummary {
+  cardCount: number;
+  groups: CardGroup[];
+  missingSourceCount: number;
+  readOnlyActionCount: number;
+  approvalRequiredActionCount: number;
+  manualRequiredActionCount: number;
+  forbiddenActionCount: number;
+  reportCount: number;
+  latestRequest: string | null;
+  latestStrategyVerdict: string | null;
+  latestCtoVerdict: string | null;
+  nextRecommendedCommand: string;
+}
+
+export interface CockpitState {
+  generatedAt: string;
+  mode: CockpitMode;
+  title: string;
+  summary: CockpitSystemSummary;
+  groups: CockpitCardGroupView[];
+  cards: CockpitCardView[];
+  missingSources: string[];
+  readOnlyActions: ActionId[];
+  localReportActions: ActionId[];
+  approvalRequiredActions: ActionId[];
+  manualRequiredActions: ActionId[];
+  forbiddenActions: ActionId[];
+  reports: CockpitReportRef[];
+  latestResponse: CockpitOrchestratorResponse | null;
+}
+
+// ─── Request validation ─────────────────────────────────────────────────────
+
+export interface RequestValidation {
+  ok: boolean;
+  error?: string;
+  /** Present only when ok; the trimmed, safe request string. */
+  value?: string;
+}
