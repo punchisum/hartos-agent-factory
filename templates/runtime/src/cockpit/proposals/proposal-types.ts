@@ -17,6 +17,7 @@ export type ProposalActionType =
   | "ops_followup_plan"
   | "fitness_adjustment_plan"
   | "ranked_build_plan"
+  | "sync_repair_plan"
   | "review_plan";
 
 /**

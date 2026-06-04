@@ -16,7 +16,8 @@ import { findLatestReport, parseKeyValues, pick } from "./local-report-source.js
 import { readHandover } from "./handover-source.js";
 
 export const OPS_FIELD_KEYS = [
-  "active_cards", "urgent", "blocked", "clickup_sync", "pending_approvals", "latest_updates",
+  "active_cards", "urgent", "blocked", "stale", "waiting", "no_next_action",
+  "risk_flags", "recent_updates", "clickup_sync", "pending_approvals", "latest_updates",
 ];
 
 const ENABLE_READMODEL_STEP =
@@ -34,9 +35,14 @@ function opsLiveLayer(rm: ReadModelSummary | undefined): SourceLayer {
       active_cards: m["activeCards"] != null ? String(m["activeCards"]) : undefined,
       urgent: m["urgentCards"] != null ? String(m["urgentCards"]) : m["urgent"] != null ? String(m["urgent"]) : undefined,
       blocked: m["blockedCards"] != null ? String(m["blockedCards"]) : m["riskCards"] != null ? String(m["riskCards"]) : m["blocked"] != null ? String(m["blocked"]) : undefined,
+      stale: m["staleCards"] != null ? String(m["staleCards"]) : undefined,
+      waiting: m["waitingCards"] != null ? String(m["waitingCards"]) : undefined,
+      no_next_action: m["noNextActionCards"] != null ? String(m["noNextActionCards"]) : undefined,
+      risk_flags: m["riskFlags"] != null ? String(m["riskFlags"]) : undefined,
+      recent_updates: m["latestUpdate"] != null ? String(m["latestUpdate"]) : undefined,
       pending_approvals: m["pendingApprovals"] != null ? String(m["pendingApprovals"]) : m["approvals"] != null ? String(m["approvals"]) : undefined,
       clickup_sync: syncLine ?? (m["activeCards"] != null ? `${m["activeCards"]} cards imported` : undefined),
-      latest_updates: rm && (rm.status === "ok" || rm.status === "degraded") ? lines[0] : undefined,
+      latest_updates: m["latestUpdate"] != null ? String(m["latestUpdate"]) : rm && (rm.status === "ok" || rm.status === "degraded") ? lines[0] : undefined,
     },
   };
 }
@@ -50,6 +56,11 @@ function kvLayer(sourceType: SourceLayer["sourceType"], source: string, lastUpda
       active_cards: pick(kv, "active cards", "cards"),
       urgent: pick(kv, "urgent", "urgent cards", "urgent items"),
       blocked: pick(kv, "blocked", "blocked cards", "risk cards", "at risk", "blocked / risk cards"),
+      stale: pick(kv, "stale", "stale cards"),
+      waiting: pick(kv, "waiting", "waiting cards", "waiting on hart"),
+      no_next_action: pick(kv, "no next action", "no next action cards", "cards without next action"),
+      risk_flags: pick(kv, "risk flags", "risks", "operational risks"),
+      recent_updates: pick(kv, "recent updates", "recent card updates"),
       pending_approvals: pick(kv, "pending approvals", "approvals"),
       clickup_sync: pick(kv, "clickup sync", "sync", "sync status", "import status", "clickup import / sync status"),
       latest_updates: pick(kv, "latest update", "latest card updates", "update"),

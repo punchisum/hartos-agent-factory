@@ -42,6 +42,13 @@ function effectFor(proposal: ActionProposal): { wouldHappen: string; dataWouldTo
         dataWouldTouch: ["capability registry (read-only)", "panel gap analysis (read-only)"],
         futureSetup: ["Hart selection of one ranked item to plan in detail"],
       };
+    case "sync_repair_plan":
+      return {
+        wouldHappen:
+          "Would draft a manual checklist to refresh stale data (e.g. re-run the ClickUp import) and re-verify freshness. NO import is triggered and no provider is called.",
+        dataWouldTouch: ["read-only freshness/diagnostics (read-only)", "a local refresh checklist (not written)"],
+        futureSetup: ["A ClickUp import trigger boundary (explicitly out of scope)", "Hart runs the import manually"],
+      };
     case "review_plan":
     default:
       return {

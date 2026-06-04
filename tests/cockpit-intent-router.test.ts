@@ -12,6 +12,7 @@ import {
   detectCockpitIntent,
   routeCockpitIntent,
   parseProposalRef,
+  computeOpsVerdict,
   type IntentRouterContext,
   type IntentOrchestratorContext,
 } from "../templates/runtime/src/cockpit/cockpit-intent-router.js";
@@ -105,11 +106,14 @@ describe("grounded answers", () => {
     assert.ok(r.nextSteps.length > 0);
   });
 
-  it("ops_status highlights urgent/blocked", () => {
+  it("ops_status leads with a verdict and grounds urgent/blocked counts", () => {
     const r = routeCockpitIntent(ctx("Anything urgent in ops?"));
     assert.equal(r.intent, "ops_status");
-    assert.ok(r.summary.includes("Urgent: 3"));
-    assert.ok(r.summary.includes("blocked/risk: 1"));
+    // urgentCards:3 / blockedCards:1 → red verdict.
+    assert.ok(/^Ops is red\./.test(r.summary), "must open with a red verdict");
+    assert.ok(r.summary.includes("Main action:"), "must give a single main action");
+    assert.ok(r.summary.includes("3 urgent"), "grounds urgent count");
+    assert.ok(r.summary.includes("1 blocked/risk"), "grounds blocked count");
   });
 
   it("build_agent produces a plan using orchestrator context", () => {
@@ -256,5 +260,91 @@ describe("proposal spam guard at the router", () => {
     assert.equal(r.proposals.length, 1);
     assert.equal(r.proposals[0]!.domain, "fitness");
     assert.equal(r.proposals[0]!.executable, false);
+  });
+});
+
+// ── Phase 15B — operator-style ops answer (verdict + executive summary) ──
+describe("Phase 15B — ops operator answer", () => {
+  const NOW = "2026-06-04T12:00:00.000Z";
+  const FRESH = "2026-06-04T06:00:00.000Z"; // < 24h before NOW
+  const STALE = "2026-06-02T00:00:00.000Z"; // > 24h before NOW
+
+  function opsRm(metrics: Record<string, string | number>, dataFreshness: string | null): ReadModelSummary {
+    return { id: "ops", type: "ops", status: "ok", confidence: "high", lines: ["Active cards."], metrics, recommendation: "r", dataFreshness, degradedSources: [] };
+  }
+
+  function opsCtx(
+    metrics: Record<string, string | number>,
+    opts: { now?: string; dataFreshness?: string | null; withNow?: boolean } = {}
+  ): IntentRouterContext {
+    const now = opts.now ?? NOW;
+    const dataFreshness = opts.dataFreshness === undefined ? FRESH : opts.dataFreshness;
+    const agentIntegration: AgentIntegrationSummary = { generatedAt: now, configPresent: true, configPath: "x", configuredAgents: 1, detectedAgents: 1, agents: [], missingSources: [], nextRecommendedCommand: "npm run agents:status" };
+    const readModels: ReadModelRegistrySummary = { generatedAt: now, configPresent: true, configPath: "x", configuredReadModels: 1, enabledReadModels: 1, availability: [], summaries: [opsRm(metrics, dataFreshness)], missingEnv: [], nextRecommendedCommand: "npm run read-models:status" };
+    const inputs: PanelInputs = { agentIntegration, readModels, reports: [], capability: { present: false, count: 0, byStatus: {}, names: [] }, modules: DEFAULT_MODULES, now };
+    const panels = buildDomainPanels(inputs);
+    return {
+      request: "Show ops status",
+      panels,
+      systemSummary: SYSTEM,
+      integration: { configPresent: true, agentsConfigured: 1, agentsDetected: 1, readModelsEnabled: 1 },
+      llm: { provider: "deterministic", mode: "fallback" },
+      ...(opts.withNow ? { now, env: {} } : {}),
+    };
+  }
+
+  it("computeOpsVerdict: red beats amber beats green", () => {
+    assert.equal(computeOpsVerdict({ urgent: 1, blocked: 0, waiting: 5, stale: 5, noNextAction: 5, clickupStale: true }), "red");
+    assert.equal(computeOpsVerdict({ urgent: 0, blocked: 2, waiting: 0, stale: 0, noNextAction: 0, clickupStale: false }), "red");
+    assert.equal(computeOpsVerdict({ urgent: 0, blocked: 0, waiting: 2, stale: 0, noNextAction: 0, clickupStale: false }), "amber");
+    assert.equal(computeOpsVerdict({ urgent: 0, blocked: 0, waiting: 0, stale: 0, noNextAction: 0, clickupStale: true }), "amber");
+    assert.equal(computeOpsVerdict({ urgent: 0, blocked: 0, waiting: 0, stale: 0, noNextAction: 0, clickupStale: false }), "green");
+  });
+
+  it("ops AMBER when waiting_on_hart > 0 (no urgent/blocked, fresh sync)", () => {
+    const r = routeCockpitIntent(opsCtx({ activeCards: 9, waitingCards: 2 }));
+    assert.ok(/^Ops is amber\./.test(r.summary), `expected amber, got: ${r.summary}`);
+    assert.ok(/waiting on Hart/i.test(r.summary), "must name the waiting-on-Hart signal");
+    assert.ok(/Main action: Unblock the 2 cards waiting on Hart\./.test(r.summary), "main action unblocks waiting cards");
+    assert.ok(r.highlights.some((h) => h === "Verdict: AMBER."), "verdict highlight present");
+  });
+
+  it("ops RED when urgent > 0", () => {
+    const r = routeCockpitIntent(opsCtx({ activeCards: 9, urgentCards: 3 }));
+    assert.ok(/^Ops is red\./.test(r.summary), `expected red, got: ${r.summary}`);
+    assert.ok(r.summary.includes("3 urgent"));
+    assert.ok(/Main action: Action the 3 urgent cards\./.test(r.summary));
+  });
+
+  it("ops RED when blocked/risk > 0 (triage first)", () => {
+    const r = routeCockpitIntent(opsCtx({ activeCards: 9, blockedCards: 1 }));
+    assert.ok(/^Ops is red\./.test(r.summary), `expected red, got: ${r.summary}`);
+    assert.ok(/Main action: Triage the 1 blocked\/at-risk card first\./.test(r.summary));
+  });
+
+  it("ops GREEN when no attention flags and sync is fresh", () => {
+    const r = routeCockpitIntent(opsCtx({ activeCards: 5 }));
+    assert.ok(/^Ops is green\./.test(r.summary), `expected green, got: ${r.summary}`);
+    assert.ok(/Nothing needs your attention/i.test(r.summary));
+  });
+
+  it("stale freshness is surfaced as a ClickUp sync warning (amber)", () => {
+    const r = routeCockpitIntent(opsCtx({ activeCards: 9 }, { dataFreshness: STALE }));
+    assert.ok(/^Ops is amber\./.test(r.summary), `expected amber from staleness, got: ${r.summary}`);
+    assert.ok(/ClickUp sync appears stale/i.test(r.summary), "amber reason names stale sync");
+    assert.ok(/STALE/.test(r.summary), "explicit STALE warning line");
+    assert.ok(r.gaps.some((g) => /ClickUp sync stale/i.test(g)), "stale is an honest gap");
+  });
+
+  it("status check creates NO proposal", () => {
+    const r = routeCockpitIntent(opsCtx({ activeCards: 9, waitingCards: 2 }, { withNow: true }));
+    assert.equal(r.proposals.length, 0);
+  });
+
+  it("pending approvals gap stays honest (not invented)", () => {
+    const r = routeCockpitIntent(opsCtx({ activeCards: 9, waitingCards: 2 }));
+    assert.ok(r.gaps.some((g) => /Pending approvals source is not wired yet/i.test(g)), "pending approvals gap surfaced");
+    // never fabricates a pending-approvals number in the summary
+    assert.ok(!/pending approvals: \d/i.test(r.summary), "no fake pending-approvals count");
   });
 });

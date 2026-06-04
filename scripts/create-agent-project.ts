@@ -264,15 +264,24 @@ async function renderRuntimeTemplates(target: string, config: AgentConfig): Prom
   await writeFile(path.join(target, "package.json"), packageJson, "utf8");
   await writeFile(path.join(target, "tsconfig.json"), tsconfig, "utf8");
 
-  let wrangler = await readFile(path.join(runtimeRoot, "wrangler.toml.example"), "utf8");
-  for (const [placeholder, value] of Object.entries(replacements)) {
-    wrangler = wrangler.replaceAll(placeholder, value);
+  for (const wranglerExample of ["wrangler.toml.example", "wrangler.cockpit.toml.example"]) {
+    const src = path.join(runtimeRoot, wranglerExample);
+    if (!existsSync(src)) continue;
+    let wrangler = await readFile(src, "utf8");
+    for (const [placeholder, value] of Object.entries(replacements)) {
+      wrangler = wrangler.replaceAll(placeholder, value);
+    }
+    await writeFile(path.join(target, wranglerExample), wrangler, "utf8");
   }
-  await writeFile(path.join(target, "wrangler.toml.example"), wrangler, "utf8");
 
-  // Phase 11I: read-only integration example configs (safe, no secrets). The
-  // matching *.local.json files are gitignored and never generated.
-  for (const example of ["agent-integrations.example.json", "read-models.example.json"]) {
+  // Phase 11I / 16D: read-only integration example configs (safe, no secrets).
+  // The matching *.local.json / *.hosted.json files are gitignored and never
+  // generated.
+  for (const example of [
+    "agent-integrations.example.json",
+    "read-models.example.json",
+    "read-models.hosted.example.json",
+  ]) {
     const src = path.join(runtimeRoot, example);
     if (existsSync(src)) {
       await cp(src, path.join(target, example), { force: true });

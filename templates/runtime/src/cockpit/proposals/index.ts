@@ -17,7 +17,7 @@ export {
   type GateEnv,
 } from "./gates.js";
 export { simulateProposal } from "./proposal-simulator.js";
-export { generateProposals, requestsExplicitProposal } from "./proposal-generator.js";
+export { generateProposals, requestsExplicitProposal, requestsRefreshPlan } from "./proposal-generator.js";
 export type { ProposalContext, ProposalOrchestratorContext } from "./proposal-generator.js";
 export {
   DEFAULT_PROPOSAL_QUEUE_DIR,

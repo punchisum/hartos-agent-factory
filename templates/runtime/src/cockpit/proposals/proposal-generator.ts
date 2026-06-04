@@ -56,6 +56,18 @@ export function requestsExplicitProposal(request: string): boolean {
   return EXPLICIT_PROPOSAL_RE.test(request);
 }
 
+/**
+ * Phase 15C — explicit refresh / sync-repair planning language. A plain freshness
+ * STATUS question ("is my data fresh?", "why is ops stale?") must NOT match; only
+ * a request to PLAN/FIX/REFRESH should.
+ */
+const REFRESH_PLAN_RE =
+  /\b(refresh|sync|repair)\b[\w\s]*\b(plan|proposal)\b|\b(create|draft|make|prepare|build)\b[\w\s]*\b(refresh|sync|repair)\b|\bfix stale\b|\bwhat should i do\b[\w\s]*\b(stale|fix|refresh|sync)\b/i;
+
+export function requestsRefreshPlan(request: string): boolean {
+  return REFRESH_PLAN_RE.test(request);
+}
+
 function addHours(iso: string, hours: number): string | null {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return null;
@@ -173,6 +185,31 @@ export function generateProposals(ctx: ProposalContext): ActionProposal[] {
           proposedPayload: { basis: fitness.highlights, nextAction: fitness.nextAction },
         }));
       }
+      break;
+    }
+    case "freshness_status": {
+      // Phase 15C — a plain freshness/sync STATUS question creates no proposal.
+      // Only an explicit refresh/sync-repair planning request does.
+      if (!requestsExplicitProposal(ctx.request) && !requestsRefreshPlan(ctx.request)) break;
+      const ops = panelById(ctx.panels, "ops");
+      const staleSignals = (ops?.gaps ?? []).filter((g) => /stale|sync/i.test(g));
+      out.push(build(ctx, {
+        domain: "ops", actionType: "sync_repair_plan",
+        title: "Refresh / sync repair plan (ops)",
+        description:
+          "Draft a manual plan to re-run the ClickUp import and re-verify ops freshness. No import is triggered; no provider/ClickUp write.",
+        expectedEffect: "A read-only checklist to refresh stale data (manual). No execution.",
+        riskLevel: "low",
+        proposedPayload: {
+          staleSignals,
+          steps: [
+            "Re-run the ClickUp import (manually, outside HartOS).",
+            "Re-run `npm run read-models:status` to confirm freshness.",
+            "Re-check ops status in the cockpit.",
+          ],
+        },
+        expiresAt: addHours(ctx.now, 24),
+      }));
       break;
     }
     case "strategy_review": {

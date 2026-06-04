@@ -24,11 +24,14 @@ import type { CockpitSystemSummary } from "./cockpit-types.js";
 import type { ActionProposal, ProposalQueueItem } from "./proposals/index.js";
 import { generateProposals, type GateEnv } from "./proposals/index.js";
 import type { SourceDiagnosticsReport } from "./sources/index.js";
+import { buildFreshnessReport, type FreshnessReport, type FreshnessVerdict } from "./freshness-surface.js";
 
 export type CockpitIntent =
   | "system_status"
+  | "daily_brief"
   | "fitness_status"
   | "ops_status"
+  | "freshness_status"
   | "build_agent"
   | "improve_agent"
   | "strategy_review"
@@ -143,6 +146,34 @@ export function detectCockpitIntent(request: string): { intent: CockpitIntent; m
   m = has(t, "pending proposals", "show proposals", "list proposals", "show pending proposals", "proposal queue", "saved proposals", "my proposals");
   if (m.length) return { intent: "proposal_list", matchedKeywords: m };
 
+  // 0a.5 Daily Command Brief (Phase 16) — the morning "what matters today" roll-up.
+  // Must beat freshness/ops/fitness/system so "what needs my attention today" lands here.
+  m = has(
+    t,
+    "daily command brief", "command brief", "daily brief", "morning brief", "todays brief", "today's brief",
+    "what needs my attention today", "what needs my attention", "needs my attention",
+    "what should i focus on today", "what should i focus on", "what should i work on today",
+    "what should i prioritise", "what should i prioritize", "attention today", "focus today",
+    "what's on my plate", "whats on my plate", "what matters today", "brief me"
+  );
+  if (m.length) return { intent: "daily_brief", matchedKeywords: m };
+
+  // 0a.7 Freshness / sync control (explicit) — before read-model + ops/fitness so
+  // "is my data fresh?", "what needs refreshing?", and "why is ops stale?" land here.
+  m = has(
+    t,
+    "what needs refreshing", "needs refreshing", "need refreshing", "needs a refresh", "what should i refresh",
+    "refresh plan", "sync repair", "sync plan", "repair plan", "refresh ops", "refresh the data",
+    "is my data fresh", "is data fresh", "is the data fresh", "are we fresh", "data fresh",
+    "data freshness", "freshness", "freshness status", "sync status", "sync health", "fix stale"
+  );
+  if (m.length) return { intent: "freshness_status", matchedKeywords: m };
+  if (has(t, "why").length && has(t, "stale").length) return { intent: "freshness_status", matchedKeywords: ["why", "stale"] };
+  if (has(t, "stale").length && has(t, "fix", "refresh", "repair").length) return { intent: "freshness_status", matchedKeywords: ["stale", "fix"] };
+  if (has(t, "refresh").length && has(t, "ops", "fitness", "factory", "data", "system", "sync", "everything").length) {
+    return { intent: "freshness_status", matchedKeywords: ["refresh", ...has(t, "ops", "fitness", "factory", "data", "system", "sync")] };
+  }
+
   // 0b. Read-model / source diagnostics (explicit) — must beat fitness/ops status.
   m = has(t, "read model status", "read-model status", "read model", "read-model", "sources connected", "sources are connected", "what sources", "which sources", "connected sources", "data is stale", "what data is stale", "what's stale", "whats stale", "stale data", "data stale", "source status");
   if (m.length) return { intent: "read_model_status", matchedKeywords: m };
@@ -205,6 +236,8 @@ const SUGGESTED_COMMANDS = [
   "What's my system status?",
   "How is my fitness agent today?",
   "Show read model status",
+  "Is my data fresh?",
+  "What needs refreshing?",
   "Why is my fitness panel missing data?",
   "Anything urgent in ops?",
   "What should I build next?",
@@ -216,6 +249,23 @@ const SUGGESTED_COMMANDS = [
   "Give me a CTO review",
 ];
 
+// ─── Freshness helpers (Phase 15C) ───────────────────────────────────────────
+
+/** Build the freshness/sync report from the routing context (pure, read-only). */
+function freshnessFromCtx(ctx: IntentRouterContext): FreshnessReport {
+  const now = ctx.now ?? ctx.diagnostics?.generatedAt ?? ctx.panels[0]?.generatedAt ?? "";
+  return buildFreshnessReport({
+    panels: ctx.panels,
+    now,
+    ...(ctx.diagnostics ? { diagnostics: ctx.diagnostics } : {}),
+  });
+}
+
+/** One-line freshness verdict suitable for embedding in other status answers. */
+function freshnessVerdictLine(r: FreshnessReport): string {
+  return `Data freshness: ${r.verdict.toUpperCase()} — ${r.verdictReason}`;
+}
+
 // ─── Per-intent answer builders ──────────────────────────────────────────────
 
 function answerSystemStatus(ctx: IntentRouterContext): CockpitIntentResult {
@@ -225,25 +275,30 @@ function answerSystemStatus(ctx: IntentRouterContext): CockpitIntentResult {
   const s = ctx.systemSummary;
   const integ = ctx.integration;
   const llm = ctx.llm?.provider ? `${ctx.llm.provider}/${ctx.llm.mode}` : "deterministic fallback";
+  const fr = freshnessFromCtx(ctx);
 
   const lines = [
     `Cockpit: ${s.cardCount} cards, ${s.missingSourceCount} missing source(s), ${s.reportCount} local report(s).`,
+    freshnessVerdictLine(fr),
     `Factory: ${factory?.status ?? "unknown"} — ${factory?.highlights[0] ?? "modules present"}.`,
     `Ops Agent: ${ops?.status ?? "unconfigured"}${ops?.highlights.length ? ` — ${ops.highlights[0]}` : ""}.`,
     `Fitness Agent: ${fitness?.status ?? "unconfigured"}${fitness?.highlights.length ? ` — ${fitness.highlights[0]}` : ""}.`,
     `LLM gateway: ${llm}.`,
     integ ? `Read-models: ${integ.readModelsEnabled} enabled; agents ${integ.agentsDetected}/${integ.agentsConfigured} detected/configured (config ${integ.configPresent ? "present" : "absent"}).` : `Read-models: see Fitness/Ops panels.`,
   ];
+  if (fr.staleReason) lines.push(`Freshness note: ${fr.staleReason}`);
 
-  const highlights: string[] = [];
+  const highlights: string[] = [`Freshness: ${fr.verdict.toUpperCase()}.`];
   if (factory?.status === "available") highlights.push("Factory is available locally.");
   for (const p of [ops, fitness]) for (const h of p?.highlights ?? []) highlights.push(`${p!.title}: ${h}`);
 
   const gaps: string[] = [];
+  if (fr.staleDomains.length) gaps.push(`Stale: ${fr.staleDomains.join(", ")}.`);
   if (s.missingSourceCount > 0) gaps.push(`${s.missingSourceCount} missing command-center source(s).`);
   for (const p of [fitness, ops, factory]) for (const g of topN(p?.missingSetupSteps ?? [], 1)) gaps.push(`${p!.title}: ${g}`);
 
   const nextSteps = uniqueNonEmpty([
+    fr.verdict !== "green" ? fr.safeNextStep : undefined,
     ...[fitness, ops, factory].map((p) => p?.nextAction),
     s.nextRecommendedCommand,
   ]);
@@ -271,24 +326,150 @@ function answerFitness(ctx: IntentRouterContext): CockpitIntentResult {
   return base("fitness_status", "Fitness status", lines.join("\n"), p.highlights, topN(p.gaps, 5), nextSteps, false);
 }
 
+/** Ops verdict — operator traffic-light. */
+export type OpsVerdict = "green" | "amber" | "red";
+
+/** Pure, testable ops verdict from the resolved attention signals. */
+export function computeOpsVerdict(signals: {
+  urgent: number;
+  blocked: number;
+  waiting: number;
+  stale: number;
+  noNextAction: number;
+  clickupStale: boolean;
+}): OpsVerdict {
+  if (signals.urgent > 0 || signals.blocked > 0) return "red";
+  if (signals.waiting > 0 || signals.stale > 0 || signals.noNextAction > 0 || signals.clickupStale) return "amber";
+  return "green";
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return n === 1 ? one : many;
+}
+
+function capitalize(s: string): string {
+  return s.length ? s[0]!.toUpperCase() + s.slice(1) : s;
+}
+
+function joinClauses(parts: string[]): string {
+  if (parts.length === 0) return "";
+  if (parts.length === 1) return parts[0]!;
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
 function answerOps(ctx: IntentRouterContext): CockpitIntentResult {
   const p = panelById(ctx.panels, "ops");
   if (!p) return panelMissing("ops_status", "Ops status", "ops");
-  const urgent = field(p, "urgent");
-  const blocked = field(p, "blocked");
+
+  // ── Grounded facts (only count fields that resolved to a real value) ──
+  const numFromField = (key: string): number | null => {
+    const f = field(p, key);
+    if (!f || f.status !== "ok") return null;
+    const n = Number(f.value);
+    return Number.isFinite(n) ? n : null;
+  };
+  const n0 = (key: string): number => numFromField(key) ?? 0;
+
+  const active = numFromField("active_cards");
+  const urgent = n0("urgent");
+  const blocked = n0("blocked");
+  const waiting = n0("waiting");
+  const stale = n0("stale");
+  const noNextAction = n0("no_next_action");
+
+  // ClickUp sync staleness is REAL when any resolved live ops field is stale
+  // (the read-model's data_freshness — latest card activity — is > the window).
+  // We never fake freshness: this is surfaced as an honest operator warning.
+  const STALE_PROBE_FIELDS = ["active_cards", "urgent", "blocked", "waiting", "stale", "clickup_sync", "latest_updates"];
+  const clickupStale = STALE_PROBE_FIELDS.some((k) => field(p, k)?.freshness === "stale");
+
+  const riskFlags = field(p, "risk_flags");
   const updates = field(p, "latest_updates");
   const sync = field(p, "clickup_sync");
+  const pendingApprovals = field(p, "pending_approvals");
+  const ddReports = field(p, "dd_reports");
 
+  const verdict = computeOpsVerdict({ urgent, blocked, waiting, stale, noNextAction, clickupStale });
+
+  // ── One-sentence verdict reason + the single main action ──
+  let verdictLine: string;
+  let mainAction: string;
+  if (verdict === "red") {
+    const redParts: string[] = [];
+    if (urgent > 0) redParts.push(`${urgent} urgent ${plural(urgent, "card")}`);
+    if (blocked > 0) redParts.push(`${blocked} blocked/at-risk ${plural(blocked, "card")}`);
+    verdictLine = `Ops is red. ${joinClauses(redParts)} ${redParts.length > 1 ? "need" : "needs"} attention now.`;
+    mainAction =
+      blocked > 0
+        ? `Triage the ${blocked} blocked/at-risk ${plural(blocked, "card")} first.`
+        : `Action the ${urgent} urgent ${plural(urgent, "card")}.`;
+  } else if (verdict === "amber") {
+    const amberParts: string[] = [];
+    if (waiting > 0) amberParts.push(`${waiting} ${plural(waiting, "card")} waiting on Hart`);
+    if (stale > 0) amberParts.push(`${stale} stale ${plural(stale, "card")}`);
+    if (noNextAction > 0) amberParts.push(`${noNextAction} ${plural(noNextAction, "card")} without a next action`);
+    if (clickupStale) amberParts.push("the ClickUp sync appears stale");
+    verdictLine = `Ops is amber. No urgent or blocked cards, but ${joinClauses(amberParts)}.`;
+    mainAction =
+      waiting > 0
+        ? `Unblock the ${waiting} ${plural(waiting, "card")} waiting on Hart.`
+        : stale > 0
+          ? `Review the ${stale} stale ${plural(stale, "card")}.`
+          : noNextAction > 0
+            ? `Assign a next action to ${noNextAction} ${plural(noNextAction, "card")}.`
+            : "Re-run the ClickUp import to refresh the ops view.";
+  } else {
+    verdictLine = "Ops is green. No urgent, blocked, stale, or waiting cards, and the ClickUp sync looks current.";
+    mainAction = "Nothing needs your attention right now — keep monitoring.";
+  }
+
+  // ── Executive summary, grounded facts kept underneath the verdict ──
+  const factsParts = [
+    active != null ? `${active} active` : null,
+    `${urgent} urgent`,
+    `${blocked} blocked/risk`,
+    `${waiting} waiting on Hart`,
+    `${stale} stale`,
+    `${noNextAction} without a next action`,
+  ].filter((x): x is string => !!x);
+
+  // Source values may already end with a period; avoid a doubled ".." .
+  const endDot = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
   const lines = [
-    p.summary,
-    `Urgent: ${urgent?.value ?? "unknown"}; blocked/risk: ${blocked?.value ?? "unknown"}.`,
-    `Latest updates: ${updates?.value ?? "unknown"}.`,
-    `ClickUp sync: ${sync?.value ?? "unknown"}.`,
-    `Pending approvals: ${field(p, "pending_approvals")?.value ?? "unknown"}.`,
-    `Next operational action: ${field(p, "next_action")?.value ?? "unknown"}.`,
-  ];
-  const nextSteps = uniqueNonEmpty([p.nextAction, ...topN(p.missingSetupSteps, 3)]);
-  return base("ops_status", "Ops status", lines.join("\n"), p.highlights, topN(p.gaps, 5), nextSteps, false);
+    verdictLine,
+    `Main action: ${mainAction}`,
+    `Cards: ${factsParts.join(", ")}.`,
+    `Latest update: ${endDot(updates?.status === "ok" ? updates.value : "none available")}`,
+    `ClickUp sync: ${endDot(sync?.status === "ok" ? sync.value : "unknown")}${
+      clickupStale ? " STALE: latest card activity is older than the freshness window; re-run the ClickUp import." : ""
+    }`,
+    riskFlags?.status === "ok" ? `Risk flags: ${endDot(riskFlags.value)}` : null,
+  ].filter((x): x is string => !!x);
+
+  // ── Stale-specific guidance (Phase 15C) — preserve the structure above ──
+  if (clickupStale) {
+    const staleSince =
+      sync?.lastUpdated ?? updates?.lastUpdated ?? field(p, "active_cards")?.lastUpdated ?? null;
+    lines.push(
+      `Caution: ops data is stale${staleSince ? ` (last ClickUp activity ${staleSince})` : ""} — don't make important operational decisions from it.`
+    );
+    lines.push("To refresh: re-run the ClickUp import manually, then re-check ops status (HartOS will not run the import for you).");
+  }
+
+  // ── Highlights: lead with the verdict, then real card signals ──
+  const highlights = uniqueNonEmpty([`Verdict: ${verdict.toUpperCase()}.`, ...p.highlights]);
+
+  // ── Honest, operator-phrased gaps (do not invent missing data) ──
+  const gaps: string[] = [];
+  if (clickupStale) gaps.push("ClickUp sync stale — operator view may be out of date.");
+  if (pendingApprovals?.status !== "ok") gaps.push("Pending approvals source is not wired yet.");
+  if (ddReports?.status !== "ok") gaps.push("DD/analyse report source is not wired yet.");
+  for (const g of p.gaps) {
+    if (/missing source/i.test(g) && !gaps.includes(g)) gaps.push(g);
+  }
+
+  const nextSteps = uniqueNonEmpty(topN(p.missingSetupSteps, 3));
+  return base("ops_status", "Ops status", lines.join("\n"), highlights, topN(gaps, 5), nextSteps, false);
 }
 
 function answerBuild(ctx: IntentRouterContext): CockpitIntentResult {
@@ -378,22 +559,200 @@ function answerReadModelStatus(ctx: IntentRouterContext): CockpitIntentResult {
   const t = ctx.request.toLowerCase();
   const focus = t.includes("fitness") ? "fitness" : t.includes("ops") || t.includes("operation") ? "ops" : t.includes("factory") || t.includes("build") ? "factory" : null;
   const domains = focus ? d.domains.filter((x) => x.domain === focus) : d.domains;
+  const fr = freshnessFromCtx(ctx);
 
   const lines = [
+    freshnessVerdictLine(fr),
     `Read-model config: ${d.configPresent ? `present (${d.configPath})` : "absent"}.`,
     `Configured: ${d.configuredSources.join(", ") || "none"}. Enabled: ${d.enabledSources.join(", ") || "none"}. Disabled: ${d.disabledSources.join(", ") || "none"}.`,
     `Missing env: ${d.missingSources.join(", ") || "none"}. Stale: ${d.staleSources.join(", ") || "none"}. Rejected (unsafe): ${d.rejectedSources.join(", ") || "none"}.`,
+    `Latest read-model check: ${fr.generatedAt || "unknown"}.`,
   ];
   for (const dom of domains) {
     lines.push(`${dom.domain}: ${dom.status} (${dom.resolvedFields} field(s), freshness=${dom.freshness}) — ${dom.note}`);
   }
+  if (fr.staleReason) lines.push(`Why stale: ${fr.staleReason}`);
 
-  const highlights: string[] = [];
+  const highlights: string[] = [`Freshness: ${fr.verdict.toUpperCase()}.`];
   if (d.rejectedSources.length) highlights.push(`Rejected unsafe key(s) for: ${d.rejectedSources.join(", ")} — use a read-only anon key.`);
   if (d.staleSources.length) highlights.push(`Stale data for: ${d.staleSources.join(", ")}.`);
   const gaps = domains.filter((x) => x.status !== "live").map((x) => `${x.domain}: ${x.status}`);
-  const nextSteps = uniqueNonEmpty(domains.map((x) => x.setupStep));
+  const nextSteps = uniqueNonEmpty([fr.verdict !== "green" ? fr.safeNextStep : undefined, ...domains.map((x) => x.setupStep)]);
   return base("read_model_status", "Read-model status", lines.join("\n"), highlights, gaps, nextSteps, false);
+}
+
+/** Phase 15C — dedicated freshness / sync control answer. */
+function answerFreshness(ctx: IntentRouterContext): CockpitIntentResult {
+  const r = freshnessFromCtx(ctx);
+  const domainLine = (dom: typeof r.domains[number]): string =>
+    `- ${dom.domain[0]!.toUpperCase()}${dom.domain.slice(1)}: ${dom.state}${dom.lastUpdated ? ` (updated ${dom.lastUpdated})` : ""} — ${dom.reason}`;
+
+  const lines: string[] = [
+    `System freshness: ${r.verdict.toUpperCase()}. ${r.verdictReason}`,
+    ...r.domains.map(domainLine),
+  ];
+  if (r.staleReason) lines.push(`Why: ${r.staleReason}`);
+  // ClickUp import / sync health.
+  lines.push(
+    `ClickUp sync: ${r.clickup.stale ? "STALE" : "current"}; last import/activity ${r.clickup.lastImportAt ?? "unknown"}${
+      r.clickup.cardsImported ? `, ${r.clickup.cardsImported} cards imported` : ""
+    }${r.clickup.importStatus ? `, status: ${r.clickup.importStatus}` : ""}.`
+  );
+  lines.push(`What to verify next: confirm the import job ran (check the timestamp above), then re-run \`npm run read-models:status\`.`);
+  lines.push(`Safe to do manually: ${r.safeNextStep}`);
+  lines.push("Not executable: HartOS will NOT run the ClickUp import or any sync for you — there is no execution path. It can only draft a refresh plan on request.");
+  if (r.clickup.stale) lines.push("Caution: ops data is stale — do not make important operational decisions from it until refreshed.");
+
+  const highlights = uniqueNonEmpty([
+    `Freshness: ${r.verdict.toUpperCase()}.`,
+    r.staleDomains.length ? `Stale: ${r.staleDomains.join(", ")}.` : undefined,
+    r.unavailableDomains.length ? `Unavailable: ${r.unavailableDomains.join(", ")}.` : undefined,
+  ]);
+  const gaps = uniqueNonEmpty(r.domains.filter((dom) => dom.state !== "fresh").map((dom) => `${dom.domain}: ${dom.state} — ${dom.reason}`));
+  const nextSteps = uniqueNonEmpty([r.safeNextStep, "npm run read-models:status", ...r.domains.map((dom) => dom.safeNextStep)]);
+  return base("freshness_status", "Freshness / sync", lines.join("\n"), highlights, gaps, nextSteps, false);
+}
+
+// ─── Daily Command Brief (Phase 16) ──────────────────────────────────────────
+
+export interface OpsSignals {
+  active: number | null;
+  urgent: number;
+  blocked: number;
+  waiting: number;
+  stale: number;
+  noNextAction: number;
+  clickupStale: boolean;
+}
+
+/**
+ * Pure extraction of the ops attention signals from the ops panel. Only counts
+ * fields that resolved to a real value; never fabricates numbers. Shared by the
+ * daily brief so the ops verdict it shows matches the dedicated ops answer.
+ */
+export function extractOpsSignals(panel: DomainPanel | undefined): OpsSignals {
+  const numFromField = (key: string): number | null => {
+    const f = field(panel, key);
+    if (!f || f.status !== "ok") return null;
+    const n = Number(f.value);
+    return Number.isFinite(n) ? n : null;
+  };
+  const n0 = (key: string): number => numFromField(key) ?? 0;
+  const STALE_PROBE_FIELDS = ["active_cards", "urgent", "blocked", "waiting", "stale", "clickup_sync", "latest_updates"];
+  return {
+    active: numFromField("active_cards"),
+    urgent: n0("urgent"),
+    blocked: n0("blocked"),
+    waiting: n0("waiting"),
+    stale: n0("stale"),
+    noNextAction: n0("no_next_action"),
+    clickupStale: STALE_PROBE_FIELDS.some((k) => field(panel, k)?.freshness === "stale"),
+  };
+}
+
+/** Worst of two traffic-light verdicts (red > amber > green). */
+function worstVerdict(a: FreshnessVerdict, b: OpsVerdict): FreshnessVerdict {
+  const rank = { green: 0, amber: 1, red: 2 } as const;
+  return rank[a] >= rank[b] ? a : (b as FreshnessVerdict);
+}
+
+/**
+ * Phase 16 — the hosted Daily Command Brief. A grounded morning roll-up:
+ * overall verdict, the single main action, the top 3 attention items, and a
+ * compact Fitness / Ops / Factory-Proposal / Freshness line. Invents nothing;
+ * honest about stale ops and (in hosted mode) unavailable Factory reports.
+ * Creates ZERO proposals (status intent).
+ */
+function answerDailyBrief(ctx: IntentRouterContext): CockpitIntentResult {
+  const fitnessP = panelById(ctx.panels, "fitness");
+  const opsP = panelById(ctx.panels, "ops");
+  const factoryP = panelById(ctx.panels, "factory");
+  const fr = freshnessFromCtx(ctx);
+  const ops = extractOpsSignals(opsP);
+  const opsVerdict = opsP ? computeOpsVerdict(ops) : "amber";
+  const overall = worstVerdict(fr.verdict, opsVerdict);
+  const verdictWord = overall.charAt(0).toUpperCase() + overall.slice(1);
+
+  // ── attention items (most important first), grounded only ──
+  const attention: string[] = [];
+  if (ops.blocked > 0) attention.push(`Ops: ${ops.blocked} blocked/at-risk ${plural(ops.blocked, "card")}.`);
+  if (ops.urgent > 0) attention.push(`Ops: ${ops.urgent} urgent ${plural(ops.urgent, "card")}.`);
+  if (ops.waiting > 0) attention.push(`Ops: ${ops.waiting} ${plural(ops.waiting, "card")} waiting on Hart.`);
+  if (ops.clickupStale || fr.clickup.stale) {
+    attention.push(`Ops/ClickUp data is stale${fr.clickup.lastImportAt ? ` (last activity ${fr.clickup.lastImportAt})` : ""} — refresh before deciding.`);
+  }
+  if (ops.stale > 0) attention.push(`Ops: ${ops.stale} stale ${plural(ops.stale, "card")}.`);
+  if (ops.noNextAction > 0) attention.push(`Ops: ${ops.noNextAction} ${plural(ops.noNextAction, "card")} without a next action.`);
+  for (const d of fr.domains) {
+    if (d.domain !== "ops" && d.state !== "fresh") attention.push(`${capitalize(d.domain)}: ${d.state} — ${d.reason}`);
+  }
+  if (fitnessP && field(fitnessP, "recovery")?.status === "ok") {
+    const rec = field(fitnessP, "recovery")!.value;
+    if (/low|red|poor|under/i.test(rec)) attention.push(`Fitness: recovery is ${rec} — adjust training load.`);
+  }
+  const top3 = topN(attention, 3);
+
+  // ── the single main action ──
+  let mainAction: string;
+  if (ops.blocked > 0) mainAction = `Triage the ${ops.blocked} blocked/at-risk ops ${plural(ops.blocked, "card")} first.`;
+  else if (ops.urgent > 0) mainAction = `Action the ${ops.urgent} urgent ops ${plural(ops.urgent, "card")}.`;
+  else if (ops.clickupStale || fr.clickup.stale) mainAction = `Refresh Ops/ClickUp (re-run the import manually), then re-check ops${ops.waiting > 0 ? ` and clear the ${ops.waiting} ${plural(ops.waiting, "card")} waiting on Hart` : ""}.`;
+  else if (ops.waiting > 0) mainAction = `Clear the ${ops.waiting} ops ${plural(ops.waiting, "card")} waiting on Hart.`;
+  else if (overall !== "green") mainAction = fr.safeNextStep;
+  else mainAction = "Nothing urgent — keep monitoring; pick the highest-leverage build when you have time.";
+
+  // ── compact per-area lines ──
+  const factoryReportsAvailable = factoryP
+    ? factoryP.fields.some((f) => /report|verification/i.test(f.key) && f.status === "ok")
+    : false;
+  const queue = ctx.proposalQueue ?? [];
+  const pendingProposals = queue.filter((p) => p.status === "draft" || p.status === "pending_approval").length;
+  const factoryProposalLine = `Factory: ${
+    factoryReportsAvailable ? "local reports available" : "local reports unavailable in hosted mode"
+  }; proposals: ${queue.length} total${pendingProposals ? `, ${pendingProposals} pending` : ""} (all non-executable / dry-run only).`;
+
+  const fitnessLine = fitnessP
+    ? `Fitness: recovery ${field(fitnessP, "recovery")?.value ?? "unknown"}; today ${field(fitnessP, "training_plan")?.value ?? "unknown"}; calories ${field(fitnessP, "calories")?.value ?? "unknown"}, protein ${field(fitnessP, "protein")?.value ?? "unknown"}.`
+    : "Fitness: panel unavailable (configure the fitness agent).";
+  const opsLine = opsP
+    ? `Ops: ${opsVerdict.toUpperCase()} — ${ops.active != null ? `${ops.active} active, ` : ""}${ops.urgent} urgent, ${ops.blocked} blocked/risk, ${ops.waiting} waiting on Hart${ops.clickupStale ? "; ClickUp data is stale" : ""}.`
+    : "Ops: panel unavailable (configure the ops agent).";
+  const freshnessLine = `Freshness: ${fr.verdict.toUpperCase()} — ${fr.domains.map((d) => `${capitalize(d.domain)} ${d.state}`).join(", ")}.`;
+
+  // ── known gaps (honest; do not invent) ──
+  const gaps = uniqueNonEmpty([
+    ...fr.domains.filter((d) => d.state !== "fresh").map((d) => `${capitalize(d.domain)}: ${d.state} — ${d.reason}`),
+    !factoryReportsAvailable ? "Factory: local reports are unavailable in hosted mode (snapshot only)." : undefined,
+    ...(opsP?.gaps ?? []).filter((g) => /missing source|not wired/i.test(g)).slice(0, 1),
+  ]);
+
+  const lines: string[] = [
+    `Command Brief: ${verdictWord}.`,
+    `Main action: ${mainAction}`,
+    "",
+    "Top attention items:",
+    ...(top3.length ? top3.map((a, i) => `${i + 1}. ${a}`) : ["1. Nothing needs your attention right now."]),
+    "",
+    fitnessLine,
+    opsLine,
+    factoryProposalLine,
+    freshnessLine,
+  ];
+  if (fr.clickup.stale) lines.push("Caution: ops data is stale — don't make important ops decisions until you refresh ClickUp.");
+  lines.push("Note: the hosted cockpit is read-only — it cannot run imports, deploys, or any action for you.");
+  if (gaps.length) lines.push(`Known gaps: ${gaps.join(" ")}`);
+
+  const highlights = uniqueNonEmpty([
+    `Overall: ${overall.toUpperCase()}.`,
+    `Main action: ${mainAction}`,
+    ...top3,
+  ]);
+  const nextSteps = uniqueNonEmpty([
+    mainAction,
+    overall !== "green" ? fr.safeNextStep : undefined,
+    "Ask: \"Is my data fresh?\" or \"Anything urgent in ops?\" for detail.",
+  ]);
+  return base("daily_brief", "Daily Command Brief", lines.join("\n"), highlights, topN(gaps, 5), nextSteps, false);
 }
 
 function answerProposalList(ctx: IntentRouterContext): CockpitIntentResult {
@@ -501,8 +860,10 @@ export function routeCockpitIntent(ctx: IntentRouterContext): CockpitIntentResul
   let result: CockpitIntentResult;
   switch (intent) {
     case "system_status": result = answerSystemStatus(ctx); break;
+    case "daily_brief": result = answerDailyBrief(ctx); break;
     case "fitness_status": result = answerFitness(ctx); break;
     case "ops_status": result = answerOps(ctx); break;
+    case "freshness_status": result = answerFreshness(ctx); break;
     case "build_agent": result = answerBuild(ctx); break;
     case "improve_agent": result = answerImprove(ctx); break;
     case "strategy_review": result = answerStrategy(ctx); break;

@@ -27,10 +27,19 @@ const CONFIGURE_AGENT_STEP =
 
 interface FieldSpec { key: string; label: string; setupStep: string; }
 
+const RISK_STEP =
+  "Allowlist the read-only ops risk RPC (get_ops_risk_flags) in the ops read-model allowedRpcs so grounded risk flags can be surfaced.";
+
 const OPS_SPECS: FieldSpec[] = [
+  { key: "active_cards", label: "Active cards", setupStep: CARD_STATUS_STEP },
   { key: "urgent", label: "Urgent cards / items", setupStep: CARD_STATUS_STEP },
-  { key: "latest_updates", label: "Latest card updates", setupStep: ENABLE_READMODEL_STEP },
   { key: "blocked", label: "Blocked / risk cards", setupStep: CARD_STATUS_STEP },
+  { key: "stale", label: "Stale cards", setupStep: CARD_STATUS_STEP },
+  { key: "waiting", label: "Cards waiting on Hart", setupStep: CARD_STATUS_STEP },
+  { key: "no_next_action", label: "Cards without a next action", setupStep: CARD_STATUS_STEP },
+  { key: "risk_flags", label: "Operational risk flags", setupStep: RISK_STEP },
+  { key: "recent_updates", label: "Recent card updates", setupStep: ENABLE_READMODEL_STEP },
+  { key: "latest_updates", label: "Latest card updates", setupStep: ENABLE_READMODEL_STEP },
   { key: "clickup_sync", label: "ClickUp import / sync status", setupStep: ENABLE_READMODEL_STEP },
   { key: "pending_approvals", label: "Pending approvals", setupStep: APPROVALS_STEP },
 ];
@@ -98,8 +107,16 @@ export function buildOpsPanel(inputs: PanelInputs): DomainPanel {
   // Highlights from real card data.
   const urgent = src.values["urgent"]?.value;
   const blocked = src.values["blocked"]?.value;
+  const stale = src.values["stale"]?.value;
+  const waiting = src.values["waiting"]?.value;
+  const noNextAction = src.values["no_next_action"]?.value;
+  const riskFlags = src.values["risk_flags"]?.value;
   if (urgent && Number(urgent) > 0) highlights.push(`${urgent} urgent card(s).`);
   if (blocked && Number(blocked) > 0) highlights.push(`${blocked} blocked/at-risk card(s).`);
+  if (stale && Number(stale) > 0) highlights.push(`${stale} stale card(s).`);
+  if (waiting && Number(waiting) > 0) highlights.push(`${waiting} card(s) waiting on Hart.`);
+  if (noNextAction && Number(noNextAction) > 0) highlights.push(`${noNextAction} card(s) with no next action.`);
+  if (riskFlags) highlights.push(`Risk flags: ${riskFlags}.`);
   if (src.values["active_cards"]) highlights.push(`${src.values["active_cards"]!.value} active card(s).`);
   if (src.values["pending_approvals"] && Number(src.values["pending_approvals"]!.value) > 0) highlights.push(`${src.values["pending_approvals"]!.value} pending approval(s).`);
 
@@ -107,6 +124,8 @@ export function buildOpsPanel(inputs: PanelInputs): DomainPanel {
   let opAction: string;
   if (blocked && Number(blocked) > 0) opAction = `Triage ${blocked} blocked/at-risk card(s) first.`;
   else if (urgent && Number(urgent) > 0) opAction = `Action ${urgent} urgent card(s).`;
+  else if (waiting && Number(waiting) > 0) opAction = `Unblock ${waiting} card(s) waiting on Hart.`;
+  else if (stale && Number(stale) > 0) opAction = `Review ${stale} stale card(s) with no recent activity.`;
   else if (detected) opAction = "No urgent/blocked signal detected from available sources — review latest sync + reports.";
   else opAction = "Configure ops data sources before HartOS can recommend an operational action.";
   fields.push(okField("next_action", "Next operational action", opAction, { source: "derived", confidence: "low" }));
