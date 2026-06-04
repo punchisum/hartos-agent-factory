@@ -475,6 +475,10 @@ const requiredRuntimeTemplates = [
   "docs/CLOUDFLARE_ACCESS_SETUP.md",
   "docs/CLOUDFLARE_FACTORY_DEPLOYMENT_BRIDGE.md",
   "docs/HARTOS_PHASE_11J_HANDOVER.md",
+  // Phase 17B: dry-run agent-creation planner (backported from Command Center 17A)
+  "src/cockpit/agent-planner/agent-planner.ts",
+  "src/cockpit/agent-planner/index.ts",
+  "tests/cockpit-agent-planner.test.ts",
 ];
 
 interface ContentCheck {
