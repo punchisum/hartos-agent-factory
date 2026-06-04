@@ -327,6 +327,33 @@ const requiredRuntimeTemplates = [
   "tests/beezulbub-pack-implementation-templates.test.ts",
   "tests/beezulbub-pack-implementation-engine.test.ts",
   "docs/PACK_IMPLEMENTATION_ENGINE.md",
+  // Phase 11F: Orchestrator + CTO MVP
+  "src/hartos/orchestrator-types.ts",
+  "src/hartos/request-classifier.ts",
+  "src/hartos/strategy-review.ts",
+  "src/hartos/cto-review.ts",
+  "src/hartos/capability-gap.ts",
+  "src/hartos/build-plan.ts",
+  "src/hartos/handover.ts",
+  "src/hartos/orchestrator-report.ts",
+  "src/hartos/orchestrator.ts",
+  "scripts/hartos-orchestrate.ts",
+  "scripts/hartos-strategy-review.ts",
+  "scripts/hartos-cto-review.ts",
+  "scripts/hartos-build-plan.ts",
+  "scripts/hartos-handover.ts",
+  "tests/hartos-request-classifier.test.ts",
+  "tests/hartos-strategy-review.test.ts",
+  "tests/hartos-cto-review.test.ts",
+  "tests/hartos-capability-gap.test.ts",
+  "tests/hartos-build-plan.test.ts",
+  "tests/hartos-orchestrator.test.ts",
+  "tests/hartos-handover.test.ts",
+  "docs/HARTOS_ORCHESTRATOR.md",
+  "docs/HARTOS_CTO_MVP.md",
+  "docs/HARTOS_STRATEGY_REVIEW.md",
+  "docs/HARTOS_BUILD_PLAN_CONTRACT.md",
+  "docs/HARTOS_PHASE_11F_HANDOVER.md",
 ];
 
 interface ContentCheck {
@@ -824,6 +851,52 @@ const requiredContentChecks: ContentCheck[] = [
     file: "templates/env.example.template",
     required: ["BEEZULBUB_ALLOW_PACK_IMPLEMENT=false"],
     description: ".env.example must include Phase 11E implementation gate",
+  },
+  // Phase 11F content checks
+  {
+    file: "templates/runtime/src/hartos/orchestrator-types.ts",
+    required: ["RequestClassification", "StrategyVerdict", "TechnicalVerdict", "BuildPlanResult", "HandoverResult", "OrchestratorResult"],
+    description: "Orchestrator types must define all core request/strategy/CTO/build-plan/handover shapes",
+  },
+  {
+    file: "templates/runtime/src/hartos/request-classifier.ts",
+    required: ["classifyRequest", "new_agent_build", "strategy_review", "debug_request", "detectBuildTarget", "requiredCapabilitiesFor"],
+    description: "Request classifier must define classifications and build-target/capability helpers",
+  },
+  {
+    file: "templates/runtime/src/hartos/strategy-review.ts",
+    required: ["reviewStrategy", "BUILD_NOW", "DO_NOT_BUILD", "NEEDS_MORE_EVIDENCE", "cosplay", "foundation"],
+    description: "Strategy review must define verdicts and guard against infrastructure cosplay / foundation-first",
+  },
+  {
+    file: "templates/runtime/src/hartos/cto-review.ts",
+    required: ["reviewCto", "detectCapabilityGaps", "provenance", "skeleton", "implementation_draft", "humanApprovalsRequired"],
+    description: "CTO review must read capabilities, require provenance, and respect pack lifecycle",
+  },
+  {
+    file: "templates/runtime/src/hartos/capability-gap.ts",
+    required: ["detectCapabilityGaps", "planning_only", "pack_skeleton_created", "implementation_draft", "loadRegistry", "hasProvenance"],
+    description: "Capability gap must map lifecycle statuses to usability and read registry/ledger",
+  },
+  {
+    file: "templates/runtime/src/hartos/build-plan.ts",
+    required: ["generateBuildPlan", "phaseBreakdown", "doNotBuild", "approvalGates", "nextPromptSkeleton"],
+    description: "Build plan must produce sequence, approval gates, do-not-build list, and next prompt skeleton",
+  },
+  {
+    file: "templates/runtime/src/hartos/orchestrator.ts",
+    required: ["runOrchestrator", "No mutation", "classifyRequest", "reviewCto", "generateBuildPlan"],
+    description: "Orchestrator must run the full flow and document no-mutation safety",
+  },
+  {
+    file: "templates/runtime/src/hartos/orchestrator-report.ts",
+    required: ["assertNoSecretsInReport", "formatOrchestratorReport", "formatHandoverReport", "writeReport", "writeSidecar"],
+    description: "Report module must assert no secrets and format/write all report kinds",
+  },
+  {
+    file: "templates/runtime/src/hartos/handover.ts",
+    required: ["generateHandover", "degrades safely", "orchestrator-"],
+    description: "Handover must read latest orchestrator sidecar and degrade safely",
   },
 ];
 
