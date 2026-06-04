@@ -91,6 +91,12 @@ export interface Env {
   // Phase 11C: pack generation
   BEEZULBUB_ALLOW_PACK_GENERATE?: string;
   BEEZULBUB_PACK_OUTPUT_DIR?: string;
+  // Phase 11D: pack governance + capability registry
+  BEEZULBUB_ALLOW_PACK_PROMOTE?: string;
+  BEEZULBUB_CAPABILITY_REGISTRY_PATH?: string;
+  BEEZULBUB_PROVENANCE_LEDGER_PATH?: string;
+  // Phase 11E: pack implementation engine
+  BEEZULBUB_ALLOW_PACK_IMPLEMENT?: string;
 }
 
 export interface GeneratedCommand {

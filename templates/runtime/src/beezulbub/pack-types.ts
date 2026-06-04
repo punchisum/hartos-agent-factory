@@ -7,13 +7,19 @@
  * Packs are HartOS-shaped stubs — not third-party code transplants.
  */
 
-// ─── Pack status ──────────────────────────────────────────────────────────────
+// ─── Pack status (Phase 11D extended lifecycle) ───────────────────────────────
 
 export type PackStatus =
-  | "skeleton"         // Generated stub — needs implementation
-  | "reference_only"   // For study only — not implementation-ready
-  | "implementation"   // Fully implemented (future phase)
-  | "blocked";         // Generation was blocked
+  | "candidate"          // Identified as a candidate
+  | "planned"            // Pack plan created
+  | "skeleton"           // Generated stub — needs implementation
+  | "reference_only"     // For study only — not implementation-ready
+  | "implementation_draft" // Phase 11E: stubs/contracts generated
+  | "verified"           // Local verification passed
+  | "available"          // Safe for CTO/Orchestrator to compose
+  | "deprecated"         // Do not use for new builds
+  | "rejected"           // Blocked due to poison/license/low value
+  | "blocked";           // Generation was blocked
 
 // ─── Pack manifest ────────────────────────────────────────────────────────────
 

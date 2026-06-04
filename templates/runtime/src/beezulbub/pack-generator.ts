@@ -20,9 +20,13 @@ import type {
   ScoreJson,
 } from "./pack-types.js";
 import { scanPackContent, formatSafetyIssues } from "./pack-safety.js";
+import { registerPackGenerated } from "./capability-registry.js";
+import { recordProvenance } from "./provenance-ledger.js";
 
 const DEVOURABLE_VERDICTS = new Set(["DEVOUR", "PARTIAL_DEVOUR"]);
 const DEFAULT_PACKS_DIR = "packs";
+const DEFAULT_REGISTRY_PATH = "capabilities/capability-registry.json";
+const DEFAULT_LEDGER_PATH = "capabilities/provenance-ledger.json";
 
 // ─── Load candidate ───────────────────────────────────────────────────────────
 
@@ -381,7 +385,9 @@ function generateTodo(capability: string, manifest: PackManifest): string {
 export async function generatePack(
   options: PackGenerateOptions,
   reportsDir: string,
-  cwd: string
+  cwd: string,
+  registryPath?: string,
+  ledgerPath?: string
 ): Promise<PackGenerateResult> {
   const {
     capability,
@@ -498,6 +504,25 @@ export async function generatePack(
     const fullPath = path.join(packPath, relPath);
     await mkdir(path.dirname(fullPath), { recursive: true });
     await writeFile(fullPath, content, "utf8");
+  }
+
+  // 9. Register in capability registry and provenance ledger
+  const resolvedRegistry = registryPath
+    ? path.resolve(cwd, registryPath)
+    : path.resolve(cwd, DEFAULT_REGISTRY_PATH);
+  const resolvedLedger = ledgerPath
+    ? path.resolve(cwd, ledgerPath)
+    : path.resolve(cwd, DEFAULT_LEDGER_PATH);
+
+  try {
+    await registerPackGenerated(resolvedRegistry, manifest, packPath);
+  } catch {
+    // Non-fatal — registry may not exist yet
+  }
+  try {
+    await recordProvenance(resolvedLedger, manifest);
+  } catch {
+    // Non-fatal — ledger may not exist yet
   }
 
   return {

@@ -54,7 +54,12 @@
     "beezulbub:compare": "npm run build && node dist/scripts/beezulbub-compare.js",
     "beezulbub:pack-plan": "npm run build && node dist/scripts/beezulbub-pack-plan.js",
     "beezulbub:pack-generate": "npm run build && node dist/scripts/beezulbub-pack-generate.js",
-    "beezulbub:pack-list": "npm run build && node dist/scripts/beezulbub-pack-list.js"
+    "beezulbub:pack-list": "npm run build && node dist/scripts/beezulbub-pack-list.js",
+    "beezulbub:capability-list": "npm run build && node dist/scripts/beezulbub-capability-list.js",
+    "beezulbub:pack-verify": "npm run build && node dist/scripts/beezulbub-pack-verify.js",
+    "beezulbub:pack-promote": "npm run build && node dist/scripts/beezulbub-pack-promote.js",
+    "beezulbub:pack-conflicts": "npm run build && node dist/scripts/beezulbub-pack-conflicts.js",
+    "beezulbub:pack-implement": "npm run build && node dist/scripts/beezulbub-pack-implement.js"
   },
   "devDependencies": {
     "@types/node": "^20.12.12",

@@ -297,6 +297,36 @@ const requiredRuntimeTemplates = [
   "docs/BEEZULBUB_PACKS.md",
   "docs/ADAPTIVE_PACK_SKELETONS.md",
   "docs/PACK_MANIFEST_CONTRACT.md",
+  // Phase 11D: Pack Governance + Capability Registry
+  "src/beezulbub/pack-lifecycle.ts",
+  "src/beezulbub/capability-registry.ts",
+  "src/beezulbub/provenance-ledger.ts",
+  "src/beezulbub/pack-verifier.ts",
+  "src/beezulbub/pack-promotion.ts",
+  "src/beezulbub/pack-conflicts.ts",
+  "src/beezulbub/cto-contracts.ts",
+  "scripts/beezulbub-capability-list.ts",
+  "scripts/beezulbub-pack-verify.ts",
+  "scripts/beezulbub-pack-promote.ts",
+  "scripts/beezulbub-pack-conflicts.ts",
+  "tests/beezulbub-capability-registry.test.ts",
+  "tests/beezulbub-provenance-ledger.test.ts",
+  "tests/beezulbub-pack-conflicts.test.ts",
+  "tests/beezulbub-pack-verifier.test.ts",
+  "tests/beezulbub-pack-promotion.test.ts",
+  "docs/CAPABILITY_REGISTRY.md",
+  "docs/PACK_LIFECYCLE.md",
+  "docs/PACK_VERIFICATION.md",
+  "docs/CTO_PACK_CONTRACT.md",
+  // Phase 11E: Pack Implementation Engine
+  "src/beezulbub/pack-implementation-types.ts",
+  "src/beezulbub/pack-implementation-templates.ts",
+  "src/beezulbub/pack-implementation-engine.ts",
+  "src/beezulbub/pack-implementation-report.ts",
+  "scripts/beezulbub-pack-implement.ts",
+  "tests/beezulbub-pack-implementation-templates.test.ts",
+  "tests/beezulbub-pack-implementation-engine.test.ts",
+  "docs/PACK_IMPLEMENTATION_ENGINE.md",
 ];
 
 interface ContentCheck {
@@ -737,6 +767,63 @@ const requiredContentChecks: ContentCheck[] = [
     file: "templates/env.example.template",
     required: ["BEEZULBUB_ALLOW_PACK_GENERATE=false", "BEEZULBUB_PACK_OUTPUT_DIR=packs"],
     description: ".env.example must include Phase 11C pack generation gates",
+  },
+  // Phase 11D content checks
+  {
+    file: "templates/runtime/src/beezulbub/pack-lifecycle.ts",
+    required: ["PACK_STATUS_ORDER", "canPromoteTo", "isValidPackStatus", "isUsablePackStatus", "CapabilityStatus"],
+    description: "Pack lifecycle must define status order, transition guard, and capability status type",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/capability-registry.ts",
+    required: ["loadRegistry", "saveRegistry", "registerPackGenerated", "updateCapabilityStatus", "formatCapabilityList"],
+    description: "Capability registry must export all CRUD and format functions",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/provenance-ledger.ts",
+    required: ["loadLedger", "saveLedger", "recordProvenance", "hasProvenance", "thirdPartyCodeCopied"],
+    description: "Provenance ledger must track third-party code status and record entries",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/pack-verifier.ts",
+    required: ["verifyPack", "formatVerifyReport", "PackVerifyResult", "VerificationCheck", "nextAction"],
+    description: "Pack verifier must run structured checks and format results",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/pack-promotion.ts",
+    required: ["promotepack", "blocked_missing_approval", "blocked_bad_verdict", "blocked_verification_failed", "BEEZULBUB_ALLOW_PACK_PROMOTE"],
+    description: "Pack promotion must gate on env + CLI and verify before promoting",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/pack-conflicts.ts",
+    required: ["detectConflicts", "formatConflictReport", "ConflictReport", "duplicate_capability_id"],
+    description: "Pack conflict detector must identify duplicate capabilities and commands",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/cto-contracts.ts",
+    required: ["CTO_READABLE_INPUTS", "CTO_REQUESTABLE_OUTPUTS", "CTO_FORBIDDEN_ASSUMPTIONS", "formatCtoSummary"],
+    description: "CTO contracts must define readable/requestable boundaries and forbidden assumptions",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["BEEZULBUB_ALLOW_PACK_PROMOTE=false", "BEEZULBUB_CAPABILITY_REGISTRY_PATH=", "BEEZULBUB_PROVENANCE_LEDGER_PATH="],
+    description: ".env.example must include Phase 11D governance gates",
+  },
+  // Phase 11E content checks
+  {
+    file: "templates/runtime/src/beezulbub/pack-implementation-engine.ts",
+    required: ["implementPack", "blocked_missing_approval", "blocked_bad_status", "blocked_bad_verdict", "BEEZULBUB_ALLOW_PACK_IMPLEMENT"],
+    description: "Pack implementation engine must gate on env + CLI and check status/verdict",
+  },
+  {
+    file: "templates/runtime/src/beezulbub/pack-implementation-templates.ts",
+    required: ["getImplementationFiles", "HARTOS_HEADER", "HartOS-native scaffold", "Third-party source code was not copied"],
+    description: "Implementation templates must include HartOS doctrine markers in all generated stubs",
+  },
+  {
+    file: "templates/env.example.template",
+    required: ["BEEZULBUB_ALLOW_PACK_IMPLEMENT=false"],
+    description: ".env.example must include Phase 11E implementation gate",
   },
 ];
 
