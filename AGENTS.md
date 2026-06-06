@@ -1,3 +1,5 @@
+> **HartOS Doctrine (binding).** The factory and everything it generates are governed by the **HartOS Shared Doctrine v1** — the constitution for every HartOS agent (canonical: `hartos-command-center/docs/HARTOS_SHARED_DOCTRINE.md`; the factory ships a mirror at `templates/runtime/docs/DOCTRINE.md` into every generated agent). Five overriding clauses: (1) Supabase = facts, Obsidian = meaning, LLM = reasoning; (2) deterministic verdicts before LLM explanation; (3) propose, do not act — the human-approval floor is permanent; (4) honest staleness always (unknown is not failure; fake confidence is); (5) depth before breadth.
+
 # HartOS Agent Factory Instructions
 
 Use this repository to build reusable agent foundations, not one-off agents.
