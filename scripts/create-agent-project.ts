@@ -12,6 +12,7 @@ import {
   type AgentScheduledJob,
 } from "./generate-agent-yaml.js";
 import { openAgentPullRequest } from "./open-agent-pr.js";
+import { resolveMonitoringArchetype } from "./archetype-monitoring.js";
 
 const root = process.cwd();
 
@@ -449,6 +450,20 @@ export async function scaffold(
     ].join("\n") + "\n",
     "utf8"
   );
+  // Phase 4.1: ship the functional out-of-box default — a read-only monitoring archetype
+  // (the PAIR of cockpit configs + a propose-only vocabulary), DISABLED until the human
+  // supplies env. So a created agent is a config-flip away from monitoring, not a build.
+  const archetype = resolveMonitoringArchetype({
+    name: config.name,
+    // Any approval-gated / risky command flips the monitor's proposals to approval-required.
+    approvalRequired: config.commands.some((c) => c.approvalRequired || c.riskyMutation),
+  });
+  await writeFile(
+    path.join(target, "monitoring-archetype.json"),
+    JSON.stringify(archetype, null, 2) + "\n",
+    "utf8"
+  );
+
   await writeFile(
     path.join(target, "README.md"),
     [
@@ -463,6 +478,17 @@ export async function scaffold(
       "3. Use `docs/contracts/` and `src/lib/` as implementation contracts.",
       "4. Build Supabase migrations from `supabase/templates/`.",
       "5. Prove final state with `docs/contracts/deployment-smoke.md`.",
+      "",
+      "## Monitoring (works out of the box)",
+      "",
+      "`monitoring-archetype.json` is a read-only monitor wired as the agent + read-model",
+      "configs the cockpit consumes. It is DISABLED by default and forbids every mutation.",
+      "To turn it on (no code):",
+      "",
+      "1. Point `allowedRpcs` at a real read-only RPC (default: `get_<name>_overview`).",
+      "2. Set the named env vars (`*_SUPABASE_URL`, `*_SUPABASE_ANON_KEY`).",
+      "3. Copy its `agent` + `readModel` entries into `agent-integrations.local.json` /",
+      "   `read-models.local.json` and flip `enabled` to `true`.",
       "",
       "## Provider setup",
       "",
@@ -512,7 +538,7 @@ async function main(): Promise<void> {
   console.log(`Created agent project: ${target}`);
   console.log(`Skills copied: ${skills.join(", ")}`);
   console.log(`Contracts copied: ${copiedContracts.join(", ")}`);
-  console.log("Generated: agent.yaml");
+  console.log("Generated: agent.yaml, monitoring-archetype.json (read-only monitor, disabled until env set)");
 
   // Phase 4.1: optionally take the scaffold the last mile — git init + `gh repo create --push`.
   // Off by default (doctrine: the human opts in); `--pr-dry-run` prints the plan only.
