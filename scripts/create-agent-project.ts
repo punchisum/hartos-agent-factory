@@ -11,6 +11,7 @@ import {
   type AgentRiskyMutation,
   type AgentScheduledJob,
 } from "./generate-agent-yaml.js";
+import { openAgentPullRequest } from "./open-agent-pr.js";
 
 const root = process.cwd();
 
@@ -28,6 +29,12 @@ interface ParsedArgs {
   skills: string[];
   configPath: string | null;
   force: boolean;
+  /** Phase 4.1: after scaffolding, init git + `gh repo create --push` and surface the URL. */
+  pr: boolean;
+  /** Plan the PR commands without performing them (propose-before-execute). */
+  prDryRun: boolean;
+  prBranch: string | null;
+  prVisibility: "private" | "public";
 }
 
 function splitList(value: string): string[] {
@@ -50,12 +57,20 @@ function parseArgs(): ParsedArgs {
   const skillsArg = args.find((arg) => arg.startsWith("--skills="));
   const configArg = args.find((arg) => arg.startsWith("--config="));
   const force = args.includes("--force");
+  const branchArg = args.find((arg) => arg.startsWith("--pr-branch="));
+  const visibilityArg = args.find((arg) => arg.startsWith("--pr-visibility="));
+  const prDryRun = args.includes("--pr-dry-run");
 
   return {
     target: path.resolve(root, targetArg),
     skills: skillsArg ? splitList(skillsArg.replace("--skills=", "")) : defaultSkills,
     configPath: configArg ? path.resolve(root, configArg.replace("--config=", "")) : null,
     force,
+    // `--pr-dry-run` implies the PR path (it just doesn't execute it).
+    pr: args.includes("--pr") || prDryRun,
+    prDryRun,
+    prBranch: branchArg ? branchArg.replace("--pr-branch=", "").trim() || null : null,
+    prVisibility: visibilityArg?.replace("--pr-visibility=", "").trim() === "public" ? "public" : "private",
   };
 }
 
@@ -465,7 +480,7 @@ export async function scaffold(
 }
 
 async function main(): Promise<void> {
-  const { target, skills, configPath, force } = parseArgs();
+  const { target, skills, configPath, force, pr, prDryRun, prBranch, prVisibility } = parseArgs();
   const config = configPath ? await loadConfig(configPath) : await runQuestionnaire();
 
   const configErrors = validateAgentConfig(config);
@@ -498,11 +513,31 @@ async function main(): Promise<void> {
   console.log(`Skills copied: ${skills.join(", ")}`);
   console.log(`Contracts copied: ${copiedContracts.join(", ")}`);
   console.log("Generated: agent.yaml");
+
+  // Phase 4.1: optionally take the scaffold the last mile — git init + `gh repo create --push`.
+  // Off by default (doctrine: the human opts in); `--pr-dry-run` prints the plan only.
+  if (pr) {
+    console.log("");
+    console.log(prDryRun ? "PR (dry-run) — planned commands:" : "Opening GitHub repo via gh...");
+    const result = await openAgentPullRequest({
+      target,
+      agentName: config.name,
+      branch: prBranch ?? undefined,
+      visibility: prVisibility,
+      dryRun: prDryRun,
+    });
+    for (const step of result.steps) console.log(`  ${step.code === 0 ? "·" : "✗"} ${step.cmd}`);
+    console.log(`  -> ${result.note}`);
+    if (result.repoUrl) console.log(`  ${result.repoUrl}`);
+    if (result.ran && !result.repoUrl && !prDryRun) process.exitCode = 1; // a real run that failed
+  }
+
   console.log("");
   console.log("Next commands:");
   console.log(`  cd ${target}`);
   console.log("  review agent.yaml");
   console.log("  review docs/contracts/deployment-smoke.md");
+  if (!pr) console.log("  (or re-run with --pr to create + push the GitHub repo, --pr-dry-run to preview)");
 }
 
 const entrypoint = fileURLToPath(import.meta.url);
